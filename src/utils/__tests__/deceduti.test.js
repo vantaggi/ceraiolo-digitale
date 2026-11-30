@@ -28,7 +28,7 @@ describe('socio deceduto', () => {
     expect(senzaDeceduti([vivo, morto]).map((s) => s.id)).toEqual([1])
   })
 
-  it('il modulo salva la casella solo se c-e: un socio nuovo non ha il campo', () => {
+  it("il modulo salva la casella solo se c'è: un socio nuovo non ha il campo", () => {
     const base = { ...vivo, luogo_nascita: 'Gubbio' }
     expect(datiDaSalvare(base)).not.toHaveProperty('deceduto')
     expect(datiDaSalvare({ ...base, deceduto: true }).deceduto).toBe(true)
@@ -36,7 +36,7 @@ describe('socio deceduto', () => {
     expect(datiDaSalvare({ ...base, deceduto: false }).deceduto).toBe(false)
   })
 
-  it('non e tra i non rinnovati', () => {
+  it('non è tra i non rinnovati', () => {
     const t = [
       { id_socio: 1, anno: 2025 },
       { id_socio: 2, anno: 2025 },
@@ -44,7 +44,7 @@ describe('socio deceduto', () => {
     expect(elencoRecupero([vivo, morto], t, 2026).map((s) => s.id)).toEqual([1])
   })
 
-  it('non e tra gli aventi diritto al voto, nemmeno con i non aventi', () => {
+  it('non è tra gli aventi diritto al voto, nemmeno con i non aventi', () => {
     const soci = [conPagamenti(vivo, [2024, 2025, 2026]), conPagamenti(morto, [2024, 2025, 2026])]
     for (const opzioni of [{}, { includiNonAventi: true }]) {
       const { gruppi } = elencoAventiDiritto(soci, 2026, opzioni)
@@ -58,7 +58,7 @@ describe('socio deceduto', () => {
     expect(sociPerTessere(soci, 3, 2027).map((s) => s.id)).toEqual([1])
   })
 
-  it('in Registra ricevute Invio non registra e dice perche', () => {
+  it('in Registra ricevute Invio non registra e dice perché', () => {
     const quote = { quotaOrdinaria: 10, quotaNuovi: 25 }
     const p = propostaRegistrazione({ socio: morto, anniPagati: [2025], anno: 2026, quote })
     expect(p.registra).toBe(false)

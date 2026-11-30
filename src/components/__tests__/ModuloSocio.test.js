@@ -57,7 +57,7 @@ describe('ModuloSocio', () => {
     ])
   })
 
-  it('la casella Deceduto c-e solo modificando un socio in archivio', async () => {
+  it("la casella Deceduto c'è solo modificando un socio in archivio", async () => {
     expect(monta().find('#prova-deceduto').exists()).toBe(false)
     const wrapper = monta({ modifica: true, dati: { ...vuoto(), deceduto: false } })
     const casella = wrapper.get('#prova-deceduto')

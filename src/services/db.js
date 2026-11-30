@@ -1145,7 +1145,7 @@ export async function exportSocioToSqlite(socioId) {
 
     // Insert socio data
     const sociStmt = sqliteDb.prepare(
-      'INSERT INTO Soci (id, cognome, nome, data_nascita, luogo_nascita, gruppo_appartenenza, data_prima_iscrizione, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO Soci (id, cognome, nome, data_nascita, luogo_nascita, gruppo_appartenenza, data_prima_iscrizione, note, deceduto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
     sociStmt.run([
       socio.id,
@@ -1156,6 +1156,7 @@ export async function exportSocioToSqlite(socioId) {
       socio.gruppo_appartenenza || null,
       socio.data_prima_iscrizione || null,
       socio.note || null,
+      isDeceduto(socio) ? 1 : null,
     ])
     sociStmt.free()
 

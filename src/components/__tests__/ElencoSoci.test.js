@@ -59,7 +59,7 @@ describe('ElencoSoci: quota con icona e parola', () => {
     expect(righe.map((r) => r.find('.link-btn').exists())).toEqual([false, true, false])
   })
 
-  it('un socio deceduto mostra la parola Deceduto e nessun Paga', () => {
+  it('un socio deceduto mostra la parola Deceduto, senza Paga né tessera', () => {
     const wrapper = mount(ElencoSoci, {
       props: {
         soci: [{ ...SOCI[1], deceduto: true }],
@@ -71,5 +71,6 @@ describe('ElencoSoci: quota con icona e parola', () => {
     })
     expect(wrapper.get('.stato').text()).toBe('Deceduto')
     expect(wrapper.find('.link-btn').exists()).toBe(false)
+    expect(wrapper.find('.icona-btn').exists()).toBe(false)
   })
 })

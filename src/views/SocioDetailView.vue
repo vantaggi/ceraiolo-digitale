@@ -26,7 +26,12 @@
         </template>
         <template #actions>
           <div class="scheda__azioni">
-            <BaseButton :loading="stampaTessera" :disabled="editMode" @click="generaTessera">
+            <BaseButton
+              v-if="!deceduto"
+              :loading="stampaTessera"
+              :disabled="editMode"
+              @click="generaTessera"
+            >
               <AppIcon name="tessera" /> Tessera {{ annoCorrente }}
             </BaseButton>
             <template v-if="!editMode">

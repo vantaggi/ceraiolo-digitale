@@ -48,7 +48,9 @@
             >
               Paga<span class="paga__anno">{{ anno }}</span>
             </button>
+            <!-- Un deceduto non riceve la tessera -->
             <button
+              v-if="!riga.deceduto"
               type="button"
               class="icona-btn"
               :disabled="generando !== null"
