@@ -760,6 +760,8 @@ export async function generateAllCardsPDF(
     String(a.cognome ?? '').localeCompare(String(b.cognome ?? '')),
   )
   const pagine = ordinePerTaglioAPila(sociOrdinati, perFoglio)
+  // Con un foglio solo (o meno) l'ordine resta quello di cognome
+  const impilati = pagine.some((socio, i) => socio !== sociOrdinati[i])
   // Nomi con lettere che il carattere della tessera non ha (scritte con la lettera semplice)
   const nomiCambiati = []
   const pdfBytes = await creaPDFTessere(pagine, modello, onProgress, (socio) =>
@@ -768,7 +770,8 @@ export async function generateAllCardsPDF(
   const blob = new Blob([pdfBytes], { type: 'application/pdf' })
 
   const fileName = sanitizeFilename(
-    `tessere_complete_${renewalYear}_${new Date().toISOString().split('T')[0]}.pdf`,
+    // Nel nome si vede che le pagine non sono in ordine di cognome, e per quanti per foglio
+    `tessere_complete_${renewalYear}_${new Date().toISOString().split('T')[0]}${impilati ? `_fogli_impilati_${perFoglio}_per_foglio` : ''}.pdf`,
   )
 
   // Ritorna un array con un solo elemento (per compatibilità)

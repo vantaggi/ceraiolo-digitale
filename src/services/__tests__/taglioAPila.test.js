@@ -82,8 +82,9 @@ describe('Genera tessere con le tessere per foglio', () => {
   const cognomiDellePagine = () => creaPDFTessere.mock.lastCall[0].map((s) => s.cognome)
 
   it('senza tessere per foglio le pagine sono in ordine di cognome', async () => {
-    await generateAllCardsPDF(soci, 2027)
+    const [risultato] = await generateAllCardsPDF(soci, 2027)
     expect(cognomiDellePagine()).toEqual(['Bianchi', 'Gialli', 'Neri', 'Rossi', 'Verdi'])
+    expect(risultato.filename).not.toContain('impilati')
   })
 
   it('con 2 per foglio le pagine sono nell ordine per il taglio a pila', async () => {
@@ -91,5 +92,7 @@ describe('Genera tessere con le tessere per foglio', () => {
     // pila 1: Bianchi, Gialli, Neri; pila 2: Rossi, Verdi
     expect(cognomiDellePagine()).toEqual(['Bianchi', 'Rossi', 'Gialli', 'Verdi', 'Neri'])
     expect(risultato.count).toBe(5)
+    // Chi apre il file (in segreteria o in tipografia) vede che l'ordine e' voluto
+    expect(risultato.filename).toMatch(/_fogli_impilati_2_per_foglio\.pdf$/)
   })
 })
