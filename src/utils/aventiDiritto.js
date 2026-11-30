@@ -4,6 +4,7 @@
  */
 import { isIscritto } from './iscrizione'
 import { valutaDirittoVoto } from './voto'
+import { isDeceduto } from './socio'
 
 export const SENZA_MANICCHIA = 'Senza manicchia'
 
@@ -33,6 +34,8 @@ export function elencoAventiDiritto(soci, annoElezione, opzioni = {}) {
   const perManicchia = new Map()
 
   for (const socio of soci) {
+    // Un socio segnato come deceduto non vota e non deve arretrati
+    if (isDeceduto(socio)) continue
     const nome = socio.gruppo_appartenenza || SENZA_MANICCHIA
     if (manicchia && nome !== manicchia) continue
 

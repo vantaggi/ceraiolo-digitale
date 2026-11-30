@@ -7,6 +7,14 @@ const paga = (id, ...anni) => anni.map((anno) => ({ id_socio: id, anno }))
 const anno = (stats, a) => stats.find((s) => s.year === a)
 
 describe('calcolaStatisticheAnnuali', () => {
+  it('un deceduto non conta tra i non rinnovati, ma i suoi anni pagati restano', () => {
+    const soci = [adulto(1), adulto(2, { deceduto: true })]
+    const t = [...paga(1, 2020, 2021), ...paga(2, 2020)]
+    const stats = calcolaStatisticheAnnuali(soci, t, 2020, 2021)
+    expect(anno(stats, 2020).total).toBe(2)
+    expect(anno(stats, 2021).lostMembers).toBe(0)
+  })
+
   it('conta iscritti, nuovi e non rinnovati anno per anno', () => {
     const soci = [adulto(1), adulto(2), adulto(3)]
     const t = [...paga(1, 2020, 2021, 2022), ...paga(2, 2021, 2022), ...paga(3, 2020, 2021)]

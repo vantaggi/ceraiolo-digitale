@@ -82,6 +82,8 @@ export function datiDaSalvare(dati) {
     gruppo_appartenenza: testo(dati.gruppo_appartenenza),
     note: testo(dati.note),
   }
+  // Solo il modulo della scheda ha la casella "Deceduto": un socio nuovo non ha il campo
+  if ('deceduto' in dati) salvati.deceduto = dati.deceduto === true
   const prima = Number(testo(dati.data_prima_iscrizione))
   if (testo(dati.data_prima_iscrizione) && Number.isInteger(prima))
     salvati.data_prima_iscrizione = prima
@@ -110,4 +112,25 @@ export function trovaOmonimi(dati, soci) {
       stessaData: !!dati.data_nascita && socio.data_nascita === dati.data_nascita,
     }))
     .sort((a, b) => Number(b.stessaData) - Number(a.stessaData))
+}
+
+/**
+ * Il socio e' segnato come deceduto (casella "Deceduto" nella scheda). Il segno non
+ * cancella niente: i pagamenti restano, ma il socio non riceve piu' la tessera e non
+ * entra negli elenchi di chi deve rinnovare o puo' votare. Da un backup .sqlite il
+ * valore torna come 1.
+ * @param {object} socio
+ * @returns {boolean}
+ */
+export function isDeceduto(socio) {
+  return socio?.deceduto === true || socio?.deceduto === 1
+}
+
+/**
+ * I soci senza i deceduti: per tessere, lista rinnovi e aventi diritto al voto.
+ * @param {Array<object>} soci
+ * @returns {Array<object>}
+ */
+export function senzaDeceduti(soci) {
+  return soci.filter((s) => !isDeceduto(s))
 }

@@ -56,4 +56,13 @@ describe('ModuloSocio', () => {
       'Scrivi il luogo di nascita',
     ])
   })
+
+  it("la casella Deceduto c'è solo modificando un socio in archivio", async () => {
+    expect(monta().find('#prova-deceduto').exists()).toBe(false)
+    const wrapper = monta({ modifica: true, dati: { ...vuoto(), deceduto: false } })
+    const casella = wrapper.get('#prova-deceduto')
+    expect(wrapper.get('label[for="prova-deceduto"]').text()).toBe('Deceduto')
+    await casella.setValue(true)
+    expect(wrapper.props('dati').deceduto).toBe(true)
+  })
 })

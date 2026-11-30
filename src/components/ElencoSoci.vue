@@ -25,7 +25,9 @@
           <td>{{ formatDate(riga.socio.data_nascita) }}</td>
           <td>{{ riga.socio.gruppo_appartenenza || SENZA_MANICCHIA }}</td>
           <td>
-            <span class="stato" :class="`stato--${TONI_QUOTA[riga.stato]}`">
+            <!-- Socio segnato come deceduto: la parola al posto della quota, niente Paga -->
+            <span v-if="riga.deceduto" class="stato stato--neutro">Deceduto</span>
+            <span v-else class="stato" :class="`stato--${TONI_QUOTA[riga.stato]}`">
               <AppIcon
                 v-if="ICONE_TONO[TONI_QUOTA[riga.stato]]"
                 :name="ICONE_TONO[TONI_QUOTA[riga.stato]]"
@@ -38,7 +40,7 @@
           </td>
           <td class="elenco-soci__azioni">
             <button
-              v-if="riga.stato === 'X'"
+              v-if="riga.stato === 'X' && !riga.deceduto"
               type="button"
               class="link-btn"
               :aria-label="`Paga ${anno} per ${riga.socio.cognome} ${riga.socio.nome}`"
@@ -46,7 +48,9 @@
             >
               Paga<span class="paga__anno">{{ anno }}</span>
             </button>
+            <!-- Un deceduto non riceve la tessera -->
             <button
+              v-if="!riga.deceduto"
               type="button"
               class="icona-btn"
               :disabled="generando !== null"
@@ -76,6 +80,7 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import { formatDate } from '@/services/export'
 import { statoAnno, TESTI_STATO_ANNO } from '@/utils/payment'
 import { SENZA_MANICCHIA } from '@/utils/aventiDiritto'
+import { isDeceduto } from '@/utils/socio'
 
 const props = defineProps({
   soci: { type: Array, required: true },
@@ -98,6 +103,7 @@ const righe = computed(() =>
   props.soci.map((socio) => ({
     socio,
     stato: statoAnno(socio, props.anniPagati.get(Number(socio.id)) || [], props.anno),
+    deceduto: isDeceduto(socio),
   })),
 )
 </script>

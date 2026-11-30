@@ -1,9 +1,11 @@
 /**
  * Lista recupero: i non rinnovati dell'anno scelto, cioe' gli iscritti dell'anno prima
  * che non sono iscritti in questo (definizione del glossario, in iscrizione.js). Ci sono
- * anche i minorenni esenti diventati maggiorenni che non hanno ancora pagato.
+ * anche i minorenni esenti diventati maggiorenni che non hanno ancora pagato. I soci segnati
+ * come deceduti non ci sono: non rinnoveranno.
  */
 import { movimentoAnno } from './iscrizione'
+import { isDeceduto } from './socio'
 
 const confrontaSoci = (a, b) =>
   `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`, 'it', { sensitivity: 'base' })
@@ -23,7 +25,7 @@ export function elencoRecupero(soci, tesseramenti, anno) {
   const anniDi = (id) => (perSocio.get(id) || []).map((t) => Number(t.anno))
 
   return soci
-    .filter((s) => movimentoAnno(s, anniDi(s.id), anno) === 'non-rinnovato')
+    .filter((s) => !isDeceduto(s) && movimentoAnno(s, anniDi(s.id), anno) === 'non-rinnovato')
     .map((s) => ({ ...s, tesseramenti: perSocio.get(s.id) || [] }))
     .sort(confrontaSoci)
 }

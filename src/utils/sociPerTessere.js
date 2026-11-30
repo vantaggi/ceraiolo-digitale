@@ -5,6 +5,7 @@
  * Un minorenne iscritto resta quindi sempre.
  */
 import { iscrittoTraAnni } from './iscrizione'
+import { senzaDeceduti } from './socio'
 
 /** Menu "Escludi chi non paga da piu' di N anni": da 1 a 8 anni (Cioti, 9 novembre 2026). */
 export const ANNI_SENZA_PAGARE_TESSERE = [1, 2, 3, 4, 5, 6, 7, 8]
@@ -35,4 +36,17 @@ export function pagaDaNonPiuDi(socio, anni, annoOggi) {
   const primo = primoAnnoValido(anni, annoOggi)
   if (pagati.some((a) => a >= primo)) return true
   return iscrittoTraAnni(socio, pagati, primo, annoOggi)
+}
+
+/**
+ * I soci che ricevono la tessera: mai i deceduti; con `anni` solo chi non e' fermo da piu'
+ * di quegli anni (0 = tutti gli altri).
+ * @param {Array<object>} soci - con tesseramenti
+ * @param {number} anni - 0 oppure da 1 a 8
+ * @param {number} annoOggi - anno delle tessere
+ * @returns {Array<object>}
+ */
+export function sociPerTessere(soci, anni, annoOggi) {
+  const vivi = senzaDeceduti(soci)
+  return anni ? vivi.filter((s) => pagaDaNonPiuDi(s, anni, annoOggi)) : vivi
 }

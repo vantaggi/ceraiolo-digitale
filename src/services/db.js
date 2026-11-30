@@ -18,6 +18,7 @@ import { controllaDati } from '@/utils/controlliDati'
 import { calcolaStatisticheAnnuali } from '@/utils/statistiche'
 import { anniPagatiPerSocio, passaFiltri } from '@/utils/ricercaSoci'
 import { isIscritto, isNuovo, iscrittoTraAnni } from '@/utils/iscrizione'
+import { isDeceduto } from '@/utils/socio'
 
 // Create a new Dexie database instance
 export const db = new Dexie('CeraioloDigitaleDB')
@@ -776,7 +777,8 @@ export async function exportDatabaseToSqlite(customFilename = null) {
         luogo_nascita TEXT,
         gruppo_appartenenza TEXT,
         data_prima_iscrizione INTEGER,
-        note TEXT
+        note TEXT,
+        deceduto INTEGER -- 1 se segnato come deceduto (casella nella scheda)
       );
       CREATE TABLE Tesseramenti (
         id_tesseramento TEXT PRIMARY KEY,
@@ -828,7 +830,7 @@ export async function exportDatabaseToSqlite(customFilename = null) {
     // --- EXPORT SOCI ---
     const sociData = await db.soci.toArray()
     const sociStmt = sqliteDb.prepare(
-      'INSERT INTO Soci (id, cognome, nome, data_nascita, luogo_nascita, gruppo_appartenenza, data_prima_iscrizione, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO Soci (id, cognome, nome, data_nascita, luogo_nascita, gruppo_appartenenza, data_prima_iscrizione, note, deceduto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
     for (const socio of sociData) {
       sociStmt.run([
@@ -840,6 +842,8 @@ export async function exportDatabaseToSqlite(customFilename = null) {
         socio.gruppo_appartenenza || null,
         socio.data_prima_iscrizione || null,
         socio.note || null,
+        // Senza questa colonna il segno si perderebbe ripristinando il backup
+        isDeceduto(socio) ? 1 : null,
       ])
     }
     sociStmt.free()
@@ -1141,7 +1145,7 @@ export async function exportSocioToSqlite(socioId) {
 
     // Insert socio data
     const sociStmt = sqliteDb.prepare(
-      'INSERT INTO Soci (id, cognome, nome, data_nascita, luogo_nascita, gruppo_appartenenza, data_prima_iscrizione, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO Soci (id, cognome, nome, data_nascita, luogo_nascita, gruppo_appartenenza, data_prima_iscrizione, note, deceduto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
     sociStmt.run([
       socio.id,
@@ -1152,6 +1156,7 @@ export async function exportSocioToSqlite(socioId) {
       socio.gruppo_appartenenza || null,
       socio.data_prima_iscrizione || null,
       socio.note || null,
+      isDeceduto(socio) ? 1 : null,
     ])
     sociStmt.free()
 
@@ -1664,6 +1669,8 @@ export async function getActiveMembersLast5Years(targetYear) {
       .filter((socio) => {
         // Iscritto in un anno della finestra: pagato, o minorenne esente (conta come
         // pagato, Cioti 10 novembre 2026). Stessa regola del Report su misura.
+        // Un socio segnato come deceduto non e' tra i soci attivi
+        if (isDeceduto(socio)) return false
         const paidYears = [...(paymentsMap.get(socio.id) || [])]
         return iscrittoTraAnni(socio, paidYears, startWindow, targetYear)
       })
