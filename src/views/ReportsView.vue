@@ -292,8 +292,8 @@
                 </option>
               </select>
               <p v-if="tessere.perFoglio" id="tessere-ordine-nota" class="scelta__nota">
-                {{ fogliTessere === 1 ? '1 foglio' : `${fogliTessere} fogli` }}. Dopo il taglio ogni
-                pila è già in ordine: mettile in fila dalla prima posizione del foglio.
+                {{ fogliTessere === 1 ? '1 foglio' : `${fogliTessere} fogli` }}: dopo il taglio ogni
+                pila è in ordine
               </p>
             </div>
           </template>
