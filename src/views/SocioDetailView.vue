@@ -43,7 +43,15 @@
 
       <!-- Riepilogo in una riga: le tre domande che si fanno su un socio (bozza 1B) -->
       <dl class="riepilogo" aria-label="Riepilogo del socio">
-        <div class="riepilogo__voce">
+        <!-- Socio segnato come deceduto: quota, arretrati e voto non contano piu' -->
+        <div v-if="deceduto" class="riepilogo__voce">
+          <dt>Stato</dt>
+          <dd>Deceduto</dd>
+          <dd class="riepilogo__motivo">
+            Niente tessera, rinnovi e voto. Per togliere il segno: Modifica.
+          </dd>
+        </div>
+        <div v-if="!deceduto" class="riepilogo__voce">
           <dt>Quota {{ riepilogo.anno }}</dt>
           <dd :class="`tono--${TONI_QUOTA[riepilogo.quota]}`">
             <AppIcon
@@ -53,7 +61,7 @@
             {{ TESTI_STATO_ANNO[riepilogo.quota] }}
           </dd>
         </div>
-        <div class="riepilogo__voce">
+        <div v-if="!deceduto" class="riepilogo__voce">
           <dt>Arretrati</dt>
           <dd :class="`tono--${tonoArretrati}`">
             <template v-if="riepilogo.pagamento.daReiscrivere">
@@ -66,7 +74,7 @@
             <template v-else>Nessuno</template>
           </dd>
         </div>
-        <div class="riepilogo__voce">
+        <div v-if="!deceduto" class="riepilogo__voce">
           <dt>Voto alle elezioni {{ riepilogo.anno }}</dt>
           <dd :class="`tono--${TONI_VOTO[riepilogo.voto.stato]}`">
             <AppIcon
@@ -206,7 +214,7 @@
                       <td colspan="3"></td>
                       <td class="pagamenti__azioni">
                         <button
-                          v-if="riga.stato !== '-'"
+                          v-if="riga.stato !== '-' && !deceduto"
                           type="button"
                           class="link-btn"
                           @click="payYear(riga.anno)"
@@ -317,7 +325,7 @@ import {
 import { isMinorenne, MAX_ANNI_ARRETRATI, TESTI_STATO_ANNO } from '@/utils/payment'
 import { annoIscrizione } from '@/utils/iscrizione'
 import { euro } from '@/utils/registrazione'
-import { datiDaSalvare } from '@/utils/socio'
+import { datiDaSalvare, isDeceduto } from '@/utils/socio'
 import { SENZA_MANICCHIA } from '@/utils/aventiDiritto'
 import BaseButton from '@/components/base/BaseButton.vue'
 import ListRows from '@/components/base/ListRows.vue'
@@ -351,7 +359,11 @@ const TONI_VOTO = { si: 'ok', regolarizza: 'attenzione', no: 'neutro' }
 const ICONE_TONO = { ok: 'ok', errore: 'errore', attenzione: 'attenzione' }
 
 const annoCorrente = new Date().getFullYear()
-const annoProposto = computed(() => annoDaPagare(tesseramenti.value, annoCorrente))
+const deceduto = computed(() => isDeceduto(socio.value))
+// Per un deceduto nessun "Paga": non rinnovera'
+const annoProposto = computed(() =>
+  deceduto.value ? null : annoDaPagare(tesseramenti.value, annoCorrente),
+)
 const riepilogo = computed(() => riepilogoSocio(socio.value, tesseramenti.value, annoCorrente))
 const cronologia = computed(() => cronologiaSocio(socio.value, tesseramenti.value, annoCorrente))
 
@@ -364,8 +376,9 @@ const righeTabella = computed(() => {
   const aperti = mostraPrecedenti.value ? precedenti.map((r) => ({ ...r, precedente: true })) : []
   return [...recenti, gruppo, ...aperti]
 })
-// Tra gli anni precedenti un anno senza pagamento non e' un arretrato: niente rosso
-const nonArretrato = (riga) => riga.precedente && riga.stato === 'X'
+// Tra gli anni precedenti (o per un deceduto) un anno senza pagamento non e' un
+// arretrato: niente rosso
+const nonArretrato = (riga) => (riga.precedente || deceduto.value) && riga.stato === 'X'
 const tonoRiga = (riga) => (nonArretrato(riga) ? 'neutro' : TONI_QUOTA[riga.stato])
 const testoRiga = (riga) => (nonArretrato(riga) ? 'Non pagata' : TESTI_STATO_ANNO[riga.stato])
 const tonoArretrati = computed(() => {
@@ -538,7 +551,10 @@ const CAMPI = [
   'data_prima_iscrizione',
   'note',
 ]
-const campiDi = (s) => Object.fromEntries(CAMPI.map((c) => [c, s?.[c] ?? '']))
+const campiDi = (s) => ({
+  ...Object.fromEntries(CAMPI.map((c) => [c, s?.[c] ?? ''])),
+  deceduto: isDeceduto(s),
+})
 const modificheNonSalvate = computed(
   () => editMode.value && JSON.stringify(bozza.value) !== originale,
 )

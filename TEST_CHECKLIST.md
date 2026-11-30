@@ -157,6 +157,17 @@ Segui questa checklist per verificare che tutte le funzionalità siano operative
 
 **Risultato atteso**: Tutti i dati vengono visualizzati
 
+### Test 7.5: Socio deceduto
+
+- [ ] Apri un socio con arretrati, Modifica, spunta "Deceduto", Salva le modifiche
+- [ ] Il riepilogo dice "Deceduto"; niente "Paga" in alto e nella tabella; gli anni senza pagamento dicono "Non pagata", senza rosso
+- [ ] Nella pagina Soci la riga dice "Deceduto" e non ha "Paga"
+- [ ] Report PDF › Tessere: il conteggio dice "1 deceduto escluso" e il PDF non ha quel socio
+- [ ] Lista rinnovi, Non rinnovati e Aventi diritto al voto non hanno quel socio
+- [ ] Registra ricevute: cercandolo, la riga dice "Deceduto" e Invio non registra
+- [ ] Impostazioni › Dati: backup e ripristino, il segno resta
+- [ ] Modifica, togli la spunta, Salva: tutto torna come prima
+
 ---
 
 ## ✅ Test 8: Backup automatico (Chrome o Edge sul PC)

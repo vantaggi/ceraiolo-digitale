@@ -53,6 +53,17 @@ describe('backup e ripristino', () => {
     expect(await db.tesseramenti.count()).toBe(1)
   })
 
+  it('il segno di deceduto resta dopo backup e ripristino', async () => {
+    await db.soci.add({ id: 3, cognome: 'Esempio', nome: 'Gino', deceduto: true })
+    const { blob } = await exportDatabaseToSqlite()
+    await db.soci.update(3, { deceduto: false })
+
+    expect(await importDatabaseFromSqlite(comeFile(blob))).toEqual({ success: true })
+    const { isDeceduto } = await import('@/utils/socio')
+    expect(isDeceduto(await db.soci.get(3))).toBe(true)
+    expect(isDeceduto(await db.soci.get(1))).toBe(false)
+  })
+
   it('un backup vecchio senza blocchetti non cancella quelli che ci sono', async () => {
     const { caricaSqlJs } = await import('../sqljs.js')
     const SQL = await caricaSqlJs()

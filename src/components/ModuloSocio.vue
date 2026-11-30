@@ -128,6 +128,24 @@
       <textarea :id="id('note')" v-model="dati.note" rows="2" :disabled="disabilitato"></textarea>
     </div>
 
+    <!-- Solo per un socio gia' in archivio: si toglie allo stesso modo (scelta A di Cioti, 30/11/2026) -->
+    <div v-if="modifica" class="modulo-socio__campo modulo-socio__campo--largo">
+      <label class="modulo-socio__casella" :for="id('deceduto')">
+        <input
+          :id="id('deceduto')"
+          v-model="dati.deceduto"
+          type="checkbox"
+          :disabled="disabilitato"
+          :aria-describedby="id('deceduto-aiuto')"
+        />
+        Deceduto
+      </label>
+      <p :id="id('deceduto-aiuto')" class="modulo-socio__aiuto">
+        Non riceve più la tessera e non entra negli elenchi dei rinnovi e del voto. I pagamenti
+        restano.
+      </p>
+    </div>
+
     <div
       v-if="omonimi.length > 0"
       class="modulo-socio__omonimi modulo-socio__campo--largo"
@@ -274,6 +292,17 @@ defineExpose({
   font-size: var(--font-size-label);
   font-weight: 600;
   color: var(--color-text-primary);
+}
+
+.modulo-socio__casella {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  cursor: pointer;
+}
+
+.modulo-socio__casella input {
+  accent-color: var(--color-accent);
 }
 
 .modulo-socio__facoltativo {

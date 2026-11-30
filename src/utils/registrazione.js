@@ -6,6 +6,7 @@
  * non registra e il motivo si dice a parole: un tasto non va mai perso in silenzio.
  */
 import { calculatePaymentStatus, quotaPerAnno, statoAnno, tipoQuota } from './payment'
+import { isDeceduto } from './socio'
 
 /** Importo all'italiana, sempre con due decimali: 10 -> "10,00", 12500 -> "12.500,00". */
 export function euro(valore) {
@@ -67,6 +68,13 @@ export function propostaRegistrazione({ socio, anniPagati, anno, quote, sullaRic
 
   if (sullaRicevuta) {
     return ferma({ testo: 'Sulla ricevuta', tono: 'ok' }, `${nome} è già su questa ricevuta.`)
+  }
+  // Segnato come deceduto: Invio non registra e dice perche' (si toglie il segno dalla scheda)
+  if (isDeceduto(socio)) {
+    return ferma(
+      { testo: 'Deceduto', tono: 'neutro' },
+      `${nome} è segnato come deceduto: non si registra. Se è un errore, togli il segno dalla sua scheda (Modifica).`,
+    )
   }
   if (anni.includes(anno)) {
     return ferma(

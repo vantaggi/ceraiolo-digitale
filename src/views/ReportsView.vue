@@ -276,6 +276,10 @@
                   quegli anni era esente da minorenne
                 </template>
                 <template v-else>{{ conteggioSoci.totale }} soci</template>
+                <template v-if="conteggioSoci.deceduti">
+                  · {{ conteggioSoci.deceduti }}
+                  {{ conteggioSoci.deceduti === 1 ? 'deceduto escluso' : 'deceduti esclusi' }}
+                </template>
               </p>
             </div>
           </template>
@@ -345,7 +349,8 @@ import {
   titoloReport,
 } from '@/utils/reportSuMisura'
 import { scaricaBlob } from '@/utils/scarica'
-import { ANNI_SENZA_PAGARE_TESSERE, pagaDaNonPiuDi, primoAnnoValido } from '@/utils/sociPerTessere'
+import { ANNI_SENZA_PAGARE_TESSERE, primoAnnoValido, sociPerTessere } from '@/utils/sociPerTessere'
+import { senzaDeceduti } from '@/utils/socio'
 
 const OPZIONI_ETA = [
   { v: 'tutti', t: 'Tutte le età' },
@@ -379,11 +384,12 @@ const tessere = reactive({ escludiDa: 0, avanzamento: 0 })
 const annoTessere = computed(() => (annoValido.value ? anno.value : annoCorrente))
 const sociLetti = ref([])
 const conteggioSoci = computed(() => ({
-  totale: sociLetti.value.length,
+  totale: sociPerTessere(sociLetti.value, 0, annoTessere.value).length,
+  deceduti: sociLetti.value.length - senzaDeceduti(sociLetti.value).length,
   attivi: Object.fromEntries(
     ANNI_SENZA_PAGARE_TESSERE.map((n) => [
       n,
-      sociLetti.value.filter((s) => pagaDaNonPiuDi(s, n, annoTessere.value)).length,
+      sociPerTessere(sociLetti.value, n, annoTessere.value).length,
     ]),
   ),
 }))
@@ -513,7 +519,7 @@ const generaAttivi = () =>
 
 const generaRinnovi = () =>
   genera('rinnovi', async () => {
-    await generateRenewalListPDF(await getAllSociWithTesseramenti(), anno.value)
+    await generateRenewalListPDF(senzaDeceduti(await getAllSociWithTesseramenti()), anno.value)
     return 'PDF della lista rinnovi generato'
   })
 
@@ -538,7 +544,7 @@ const generaPagamenti = () =>
 const generaTutti = () =>
   genera('tutti', async () => {
     const fatti = []
-    await generateRenewalListPDF(await getAllSociWithTesseramenti(), anno.value)
+    await generateRenewalListPDF(senzaDeceduti(await getAllSociWithTesseramenti()), anno.value)
     fatti.push('lista rinnovi')
 
     const nuoviSoci = await getNewMembersByYear(anno.value, nuovi.eta)
@@ -571,10 +577,12 @@ const generaTutti = () =>
 const generaTessere = () =>
   genera('tessere', async () => {
     tessere.avanzamento = 0
-    let soci = await getAllSociWithTesseramenti()
-    if (tessere.escludiDa) {
-      soci = soci.filter((s) => pagaDaNonPiuDi(s, tessere.escludiDa, annoTessere.value))
-    }
+    // Mai i deceduti; con il menu, nemmeno chi non paga da piu' di N anni
+    const soci = sociPerTessere(
+      await getAllSociWithTesseramenti(),
+      tessere.escludiDa,
+      annoTessere.value,
+    )
     const risultati = await generateAllCardsPDF(soci, anno.value, (p) => {
       tessere.avanzamento = p
     })
