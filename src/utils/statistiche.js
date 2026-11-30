@@ -2,9 +2,10 @@
  * Statistiche annuali dei soci (grafico della Home).
  *
  * Iscritti, nuovi, rientri e non rinnovati hanno le definizioni del glossario, scritte
- * una volta sola in iscrizione.js.
+ * una volta sola in iscrizione.js. I soci segnati come deceduti non contano tra i non rinnovati.
  */
 import { movimentoAnno } from './iscrizione'
+import { isDeceduto } from './socio'
 
 /**
  * @param {Array<object>} soci
@@ -28,6 +29,9 @@ export function calcolaStatisticheAnnuali(soci, tesseramenti, primoAnno, ultimoA
     const conta = { nuovo: 0, rientro: 0, confermato: 0, 'non-rinnovato': 0 }
     for (const { socio, anni } of schede) {
       const movimento = movimentoAnno(socio, anni, anno)
+      // Un deceduto non e' un non rinnovato (come nella lista recupero); gli anni in cui
+      // ha pagato restano tra gli iscritti
+      if (movimento === 'non-rinnovato' && isDeceduto(socio)) continue
       if (movimento) conta[movimento]++
     }
     stats.push({

@@ -31,4 +31,10 @@ describe('PDF Soci attivi: gli anni da minorenne contano come pagati (Cioti, 10 
     const attivi = (await getActiveMembersLast5Years(2026)).map((s) => s.cognome).sort()
     expect(attivi).toEqual(['Pagante', 'Ragazzo'])
   })
+
+  it('un socio segnato come deceduto non e tra i soci attivi', async () => {
+    await db.soci.update(1, { deceduto: true })
+    const attivi = (await getActiveMembersLast5Years(2026)).map((s) => s.cognome)
+    expect(attivi).toEqual(['Ragazzo'])
+  })
 })

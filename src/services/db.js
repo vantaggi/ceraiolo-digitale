@@ -1669,6 +1669,8 @@ export async function getActiveMembersLast5Years(targetYear) {
       .filter((socio) => {
         // Iscritto in un anno della finestra: pagato, o minorenne esente (conta come
         // pagato, Cioti 10 novembre 2026). Stessa regola del Report su misura.
+        // Un socio segnato come deceduto non e' tra i soci attivi
+        if (isDeceduto(socio)) return false
         const paidYears = [...(paymentsMap.get(socio.id) || [])]
         return iscrittoTraAnni(socio, paidYears, startWindow, targetYear)
       })
