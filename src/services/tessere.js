@@ -52,6 +52,39 @@ export function nomeTessera(socio) {
   return [socio.cognome, socio.nome].filter(Boolean).join(' ')
 }
 
+/**
+ * Ordine delle pagine per il taglio a pila. La tipografia mette le pagine sui fogli
+ * di fila (pagine 1-6 sul foglio 1, 7-12 sul foglio 2...), impila i fogli e li taglia:
+ * ogni posizione del foglio diventa una pila. Qui ogni posizione riceve un tratto
+ * consecutivo dell'elenco, cosi' ogni pila esce gia' in ordine e le pile, messe una
+ * dopo l'altra dalla posizione 1 all'ultima, ridanno l'elenco intero.
+ * L'ultimo foglio puo' restare incompleto: le prime posizioni hanno una tessera in piu'
+ * delle altre, senza pagine bianche.
+ * @template T
+ * @param {T[]} elenco - gia' in ordine (per cognome)
+ * @param {number} perFoglio - tessere su un foglio; 0 o 1 = ordine semplice
+ * @returns {T[]} un nuovo elenco, nell'ordine delle pagine del PDF
+ */
+export function ordinePerTaglioAPila(elenco, perFoglio) {
+  const totale = elenco.length
+  const n = Math.floor(Number(perFoglio))
+  if (!(n > 1) || totale <= n) return [...elenco]
+  const fogli = Math.ceil(totale / n)
+  // Posizioni occupate sull'ultimo foglio (da 1 a n)
+  const pieneInFondo = totale - (fogli - 1) * n
+  const pagine = []
+  for (let foglio = 0; foglio < fogli; foglio++) {
+    for (let posizione = 0; posizione < n; posizione++) {
+      if (foglio === fogli - 1 && posizione >= pieneInFondo) break
+      // La pila in questa posizione comincia dopo le pile precedenti (piu' lunghe di una
+      // tessera finche' la posizione e' tra quelle piene anche sull'ultimo foglio)
+      const inizioPila = posizione * (fogli - 1) + Math.min(posizione, pieneInFondo)
+      pagine.push(elenco[inizioPila + foglio])
+    }
+  }
+  return pagine
+}
+
 // Lettere senza accento da togliere che il carattere della tessera non ha
 const LETTERE_SEMPLICI = {
   Ł: 'L',
