@@ -251,8 +251,9 @@
       <ul class="gruppo__modelli">
         <ModelloReport titolo="Tessere di tutti i soci">
           <template #descrizione>
-            Un PDF con una tessera per pagina, in ordine di cognome. Lo sfondo e l'anteprima sono
-            in <RouterLink to="/settings/tessera">Impostazioni › Tessera</RouterLink>.
+            Un PDF con una tessera per pagina, in ordine di cognome o per il taglio a pila. Lo sfondo
+            e l'anteprima sono in
+            <RouterLink to="/settings/tessera">Impostazioni › Tessera</RouterLink>.
           </template>
           <template #opzioni>
             <div class="scelte">
@@ -283,7 +284,7 @@
                 v-model.number="tessere.perFoglio"
                 class="campo"
                 :disabled="occupato"
-                aria-describedby="tessere-ordine-nota"
+                :aria-describedby="tessere.perFoglio ? 'tessere-ordine-nota' : undefined"
                 @change="salvaPerFoglio"
               >
                 <option :value="0">Una tessera dopo l'altra</option>
