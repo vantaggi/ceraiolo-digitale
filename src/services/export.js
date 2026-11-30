@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf'
 import * as XLSX from 'xlsx'
-import { caricaModelloTessera, creaPDFTessere } from './tessere'
+import { caricaModelloTessera, creaPDFTessere, ordinePerTaglioAPila } from './tessere'
 import { db, updateSetting, exportAllSoci, exportAllTesseramenti } from './db'
 import {
   calculateAgeInYear,
@@ -744,17 +744,25 @@ export async function generateSingleCardPDF(socio, renewalYear) {
  * @param {Array} soci - Array of member objects
  * @param {number} renewalYear - The year for the cards
  * @param {Function} onProgress - Callback function for progress updates
+ * @param {number} [perFoglio] - tessere per foglio della tipografia: con 2 o piu' le pagine
+ *   sono nell'ordine per il taglio a pila (ordinePerTaglioAPila); 0 = ordine semplice
  * @returns {Promise<Array>} Array with single PDF result containing filename and blob
  */
-export async function generateAllCardsPDF(soci, renewalYear, onProgress = () => {}) {
+export async function generateAllCardsPDF(
+  soci,
+  renewalYear,
+  onProgress = () => {},
+  perFoglio = 0,
+) {
   const modello = await caricaModelloTessera()
   // Un socio senza cognome non ferma l'ordinamento
   const sociOrdinati = [...soci].sort((a, b) =>
     String(a.cognome ?? '').localeCompare(String(b.cognome ?? '')),
   )
+  const pagine = ordinePerTaglioAPila(sociOrdinati, perFoglio)
   // Nomi con lettere che il carattere della tessera non ha (scritte con la lettera semplice)
   const nomiCambiati = []
-  const pdfBytes = await creaPDFTessere(sociOrdinati, modello, onProgress, (socio) =>
+  const pdfBytes = await creaPDFTessere(pagine, modello, onProgress, (socio) =>
     nomiCambiati.push([socio.cognome, socio.nome].filter(Boolean).join(' ')),
   )
   const blob = new Blob([pdfBytes], { type: 'application/pdf' })

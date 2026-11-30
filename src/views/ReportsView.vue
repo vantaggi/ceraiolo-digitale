@@ -277,6 +277,24 @@
                 </template>
                 <template v-else>{{ conteggioSoci.totale }} soci</template>
               </p>
+              <label class="sr-only" for="tessere-ordine">Ordine delle pagine</label>
+              <select
+                id="tessere-ordine"
+                v-model.number="tessere.perFoglio"
+                class="campo"
+                :disabled="occupato"
+                aria-describedby="tessere-ordine-nota"
+                @change="salvaPerFoglio"
+              >
+                <option :value="0">Una tessera dopo l'altra</option>
+                <option v-for="n in POSTI_PER_FOGLIO" :key="n" :value="n">
+                  Per il taglio a pila, {{ n }} per foglio
+                </option>
+              </select>
+              <p v-if="tessere.perFoglio" id="tessere-ordine-nota" class="scelta__nota">
+                {{ fogliTessere === 1 ? '1 foglio' : `${fogliTessere} fogli` }}. Dopo il taglio ogni
+                pila è già in ordine: mettile in fila dalla prima posizione del foglio.
+              </p>
             </div>
           </template>
           <template #azioni>
@@ -335,6 +353,8 @@ import {
   getGroupCountsForYear,
   getChurnList,
   getActiveMembersLast5Years,
+  getSetting,
+  updateSetting,
 } from '@/services/db'
 import { elencoAventiDiritto } from '@/utils/aventiDiritto'
 import {
@@ -373,7 +393,9 @@ const perManicchia = reactive({ gruppo: '', eta: 'tutti', pagamento: 'tutti' })
 const nuovi = reactive({ eta: 'tutti' })
 const pagamenti = reactive({ eta: 'tutti' })
 // escludiDa: 0 tutti i soci, altrimenti gli anni ammessi senza pagare (menu da 1 a 8)
-const tessere = reactive({ escludiDa: 0, avanzamento: 0 })
+// perFoglio: tessere su un foglio della tipografia (0 = una dopo l'altra), si ricorda
+const tessere = reactive({ escludiDa: 0, avanzamento: 0, perFoglio: 0 })
+const POSTI_PER_FOGLIO = Array.from({ length: 23 }, (_, i) => i + 2)
 // Le tessere si fanno per l'anno di riferimento (a novembre 2026 quelle del 2027):
 // i 3 o 5 anni senza pagare si contano da quell'anno, non dal calendario
 const annoTessere = computed(() => (annoValido.value ? anno.value : annoCorrente))
@@ -388,7 +410,26 @@ const conteggioSoci = computed(() => ({
   ),
 }))
 
+// Soci che finiscono nelle tessere con la scelta di adesso
+const sociTessere = computed(() =>
+  tessere.escludiDa ? conteggioSoci.value.attivi[tessere.escludiDa] : conteggioSoci.value.totale,
+)
+const fogliTessere = computed(() => Math.ceil(sociTessere.value / (tessere.perFoglio || 1)))
+
+async function salvaPerFoglio() {
+  try {
+    await updateSetting('tesserePerFoglio', tessere.perFoglio)
+  } catch (error) {
+    console.error('Errore salvataggio tessere per foglio:', error)
+    toast.error(
+      'Non sono riuscito a ricordare le tessere per foglio: sceglile di nuovo la prossima volta.',
+    )
+  }
+}
+
 onMounted(async () => {
+  const perFoglio = Number(await getSetting('tesserePerFoglio', 0))
+  tessere.perFoglio = POSTI_PER_FOGLIO.includes(perFoglio) ? perFoglio : 0
   try {
     const [gruppi, soci] = await Promise.all([getUniqueGroups(), getAllSociWithTesseramenti()])
     manicchie.value = gruppi
@@ -575,9 +616,14 @@ const generaTessere = () =>
     if (tessere.escludiDa) {
       soci = soci.filter((s) => pagaDaNonPiuDi(s, tessere.escludiDa, annoTessere.value))
     }
-    const risultati = await generateAllCardsPDF(soci, anno.value, (p) => {
-      tessere.avanzamento = p
-    })
+    const risultati = await generateAllCardsPDF(
+      soci,
+      anno.value,
+      (p) => {
+        tessere.avanzamento = p
+      },
+      tessere.perFoglio,
+    )
     let totale = 0
     const cambiati = []
     for (const r of risultati) {
@@ -585,10 +631,13 @@ const generaTessere = () =>
       totale += r.count
       cambiati.push(...(r.nomiCambiati || []))
     }
-    if (cambiati.length === 0) return `Tessere generate: ${totale} soci`
+    const ordine = tessere.perFoglio
+      ? `, in ordine per il taglio a pila (${tessere.perFoglio} per foglio)`
+      : ''
+    if (cambiati.length === 0) return `Tessere generate: ${totale} soci${ordine}`
     // Il carattere della tessera non ha tutte le lettere: si dice a chi sono state cambiate
     const elenco = cambiati.slice(0, 10).join(', ') + (cambiati.length > 10 ? ' e altri' : '')
-    return `Tessere generate: ${totale} soci. In ${cambiati.length} ${cambiati.length === 1 ? 'nome' : 'nomi'} una lettera che la tessera non stampa è scritta con la lettera semplice: ${elenco}`
+    return `Tessere generate: ${totale} soci${ordine}. In ${cambiati.length} ${cambiati.length === 1 ? 'nome' : 'nomi'} una lettera che la tessera non stampa è scritta con la lettera semplice: ${elenco}`
   })
 </script>
 
