@@ -251,8 +251,8 @@
       <ul class="gruppo__modelli">
         <ModelloReport titolo="Tessere di tutti i soci">
           <template #descrizione>
-            Un PDF con una tessera per pagina, in ordine di cognome o per il taglio a pila. Lo sfondo
-            e l'anteprima sono in
+            Un PDF con una tessera per pagina, in ordine di cognome o per i fogli impilati della
+            tipografia. Lo sfondo e l'anteprima sono in
             <RouterLink to="/settings/tessera">Impostazioni › Tessera</RouterLink>.
           </template>
           <template #opzioni>
@@ -278,24 +278,6 @@
                 </template>
                 <template v-else>{{ conteggioSoci.totale }} soci</template>
               </p>
-              <label class="sr-only" for="tessere-ordine">Ordine delle pagine</label>
-              <select
-                id="tessere-ordine"
-                v-model.number="tessere.perFoglio"
-                class="campo"
-                :disabled="occupato"
-                :aria-describedby="tessere.perFoglio ? 'tessere-ordine-nota' : undefined"
-                @change="salvaPerFoglio"
-              >
-                <option :value="0">Una tessera dopo l'altra</option>
-                <option v-for="n in POSTI_PER_FOGLIO" :key="n" :value="n">
-                  Per il taglio a pila, {{ n }} per foglio
-                </option>
-              </select>
-              <p v-if="tessere.perFoglio" id="tessere-ordine-nota" class="scelta__nota">
-                {{ fogliTessere === 1 ? '1 foglio' : `${fogliTessere} fogli` }}: dopo il taglio ogni
-                pila è in ordine
-              </p>
             </div>
           </template>
           <template #azioni>
@@ -303,7 +285,7 @@
               variant="primary"
               :loading="inCorso === 'tessere'"
               :disabled="bloccato"
-              @click="generaTessere"
+              @click="apriTessere"
             >
               <AppIcon name="tessera" /> Genera tessere
             </BaseButton>
@@ -322,6 +304,57 @@
         </ModelloReport>
       </ul>
     </section>
+
+    <BaseModal
+      :open="tessere.finestra"
+      title="Genera tessere"
+      size="sm"
+      @close="tessere.finestra = false"
+    >
+      <form id="modulo-tessere" class="modulo" novalidate @submit.prevent="confermaTessere">
+        <p class="modulo__testo">
+          {{ sociTessere === 1 ? '1 tessera' : `${sociTessere} tessere` }}, una per pagina.
+        </p>
+        <label class="scelta">
+          <input v-model="tessere.aPila" type="checkbox" data-autofocus />
+          Ordina per stampare i fogli impilati
+        </label>
+        <template v-if="tessere.aPila">
+          <label for="tessere-per-pagina" class="modulo__label">
+            Tessere per pagina della tipografia
+          </label>
+          <input
+            id="tessere-per-pagina"
+            v-model.number="tessere.perFoglio"
+            type="number"
+            min="2"
+            :max="MAX_PER_FOGLIO"
+            inputmode="numeric"
+            class="campo campo--numero"
+            :aria-invalid="!perFoglioValido"
+            aria-describedby="tessere-per-pagina-nota"
+          />
+          <p id="tessere-per-pagina-nota" class="scelta__nota">
+            <template v-if="perFoglioValido">
+              {{ fogliTessere === 1 ? '1 foglio' : `${fogliTessere} fogli` }}: dopo il taglio ogni
+              pila è in ordine di cognome. Mettile in fila dalla prima posizione del foglio.
+            </template>
+            <template v-else>Scrivi un numero da 2 a {{ MAX_PER_FOGLIO }}.</template>
+          </p>
+        </template>
+      </form>
+      <template #footer>
+        <BaseButton @click="tessere.finestra = false">Annulla</BaseButton>
+        <BaseButton
+          variant="primary"
+          type="submit"
+          form="modulo-tessere"
+          :disabled="tessere.aPila && !perFoglioValido"
+        >
+          <AppIcon name="tessera" /> Genera tessere
+        </BaseButton>
+      </template>
+    </BaseModal>
   </div>
 </template>
 
@@ -330,6 +363,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useToast } from 'vue-toastification'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseModal from '@/components/base/BaseModal.vue'
 import PageHeader from '@/components/base/PageHeader.vue'
 import ModelloReport from '@/components/ModelloReport.vue'
 import ControlloQuote from '@/components/ControlloQuote.vue'
@@ -394,9 +428,22 @@ const perManicchia = reactive({ gruppo: '', eta: 'tutti', pagamento: 'tutti' })
 const nuovi = reactive({ eta: 'tutti' })
 const pagamenti = reactive({ eta: 'tutti' })
 // escludiDa: 0 tutti i soci, altrimenti gli anni ammessi senza pagare (menu da 1 a 8)
-// perFoglio: tessere su un foglio della tipografia (0 = una dopo l'altra), si ricorda
-const tessere = reactive({ escludiDa: 0, avanzamento: 0, perFoglio: 0 })
-const POSTI_PER_FOGLIO = Array.from({ length: 23 }, (_, i) => i + 2)
+// Finestra di "Genera tessere": aPila ordina le pagine per i fogli impilati della
+// tipografia, perFoglio tessere per pagina stampata. Le due scelte si ricordano.
+const tessere = reactive({
+  escludiDa: 0,
+  avanzamento: 0,
+  finestra: false,
+  aPila: false,
+  perFoglio: 6,
+})
+const MAX_PER_FOGLIO = 24
+const perFoglioValido = computed(
+  () =>
+    Number.isInteger(tessere.perFoglio) &&
+    tessere.perFoglio >= 2 &&
+    tessere.perFoglio <= MAX_PER_FOGLIO,
+)
 // Le tessere si fanno per l'anno di riferimento (a novembre 2026 quelle del 2027):
 // i 3 o 5 anni senza pagare si contano da quell'anno, non dal calendario
 const annoTessere = computed(() => (annoValido.value ? anno.value : annoCorrente))
@@ -417,20 +464,32 @@ const sociTessere = computed(() =>
 )
 const fogliTessere = computed(() => Math.ceil(sociTessere.value / (tessere.perFoglio || 1)))
 
-async function salvaPerFoglio() {
+const apriTessere = () => {
+  tessere.finestra = true
+}
+
+async function confermaTessere() {
+  if (tessere.aPila && !perFoglioValido.value) return
+  tessere.finestra = false
   try {
-    await updateSetting('tesserePerFoglio', tessere.perFoglio)
+    // 0 = una tessera dopo l'altra; il numero resta per la prossima volta
+    await updateSetting('tesserePerFoglio', tessere.aPila ? tessere.perFoglio : -tessere.perFoglio)
   } catch (error) {
     console.error('Errore salvataggio tessere per foglio:', error)
     toast.error(
-      'Non sono riuscito a ricordare le tessere per foglio: sceglile di nuovo la prossima volta.',
+      'Non sono riuscito a ricordare le tessere per pagina: sceglile di nuovo la prossima volta.',
     )
   }
+  await generaTessere()
 }
 
 onMounted(async () => {
-  const perFoglio = Number(await getSetting('tesserePerFoglio', 0))
-  tessere.perFoglio = POSTI_PER_FOGLIO.includes(perFoglio) ? perFoglio : 0
+  // Positivo: ordine per i fogli impilati; negativo: ordine semplice, il numero resta
+  const salvato = Number(await getSetting('tesserePerFoglio', 0))
+  if (Number.isInteger(salvato) && Math.abs(salvato) >= 2 && Math.abs(salvato) <= MAX_PER_FOGLIO) {
+    tessere.aPila = salvato > 0
+    tessere.perFoglio = Math.abs(salvato)
+  }
   try {
     const [gruppi, soci] = await Promise.all([getUniqueGroups(), getAllSociWithTesseramenti()])
     manicchie.value = gruppi
@@ -623,7 +682,7 @@ const generaTessere = () =>
       (p) => {
         tessere.avanzamento = p
       },
-      tessere.perFoglio,
+      tessere.aPila ? tessere.perFoglio : 0,
     )
     let totale = 0
     const cambiati = []
@@ -632,8 +691,8 @@ const generaTessere = () =>
       totale += r.count
       cambiati.push(...(r.nomiCambiati || []))
     }
-    const ordine = tessere.perFoglio
-      ? `, in ordine per il taglio a pila (${tessere.perFoglio} per foglio)`
+    const ordine = tessere.aPila
+      ? `, in ordine per i fogli impilati (${tessere.perFoglio} per pagina)`
       : ''
     if (cambiati.length === 0) return `Tessere generate: ${totale} soci${ordine}`
     // Il carattere della tessera non ha tutte le lettere: si dice a chi sono state cambiate
@@ -732,6 +791,27 @@ const generaTessere = () =>
 
 .scelta__nota {
   color: var(--color-text-secondary);
+}
+
+.modulo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.modulo__testo,
+.modulo .scelta__nota {
+  margin: 0;
+}
+
+.modulo__label {
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.campo--numero {
+  width: 7rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Spunte una sotto l'altra, cosi' la colonna delle opzioni resta stretta */
