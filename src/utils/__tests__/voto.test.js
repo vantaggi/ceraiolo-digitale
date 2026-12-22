@@ -30,7 +30,7 @@ describe('valutaDirittoVoto', () => {
     expect(valutaDirittoVoto(adulto(), [2025, 2026], ELEZIONI).stato).toBe('si')
   })
 
-  it("un nuovo iscritto appena maggiorenne non vota nel primo anno", () => {
+  it('un nuovo iscritto appena maggiorenne non vota nel primo anno', () => {
     // Nato nel 2008: 17 anni nel 2025, ma iscritto solo nel 2026.
     const socio = { data_nascita: '2008-03-01', data_prima_iscrizione: 2026 }
     expect(valutaDirittoVoto(socio, [2026], ELEZIONI).stato).toBe('no')
@@ -71,19 +71,32 @@ describe('valutaDirittoVoto', () => {
   it("chi si reiscrive dopo la cancellazione non vota nell'anno della reiscrizione", () => {
     const r = valutaDirittoVoto(adulto(), [2020, 2021, 2022, 2026], ELEZIONI)
     expect(r.stato).toBe('no')
-    expect(r.motivo).toBe("Socio reiscritto nell'anno 2026")
+    expect(r.motivo).toBe('Reiscritto nel 2026: il primo anno non si vota')
   })
 
   it("chi e' tornato a pagare salda gli anni saltati, uno o due, e poi vota", () => {
     const valuta = (anni) => valutaDirittoVoto(adulto(), anni, ELEZIONI)
     for (const [pagati, mancanti] of [
       [[2022, 2023, 2025, 2026], [2024]],
-      [[2021, 2022, 2025, 2026], [2023, 2024]],
+      [
+        [2021, 2022, 2025, 2026],
+        [2023, 2024],
+      ],
       [[2021, 2022, 2024, 2025, 2026], [2023]],
-      [[2022, 2025], [2023, 2024, 2026]],
+      [
+        [2022, 2025],
+        [2023, 2024, 2026],
+      ],
     ]) {
-      expect(valuta(pagati)).toMatchObject({ stato: 'regolarizza', quoteMancanti: mancanti })
-      expect(valuta([...pagati, ...mancanti]).stato).toBe('si')
+      expect(valuta(pagati)).toMatchObject({
+        stato: 'regolarizza',
+        motivo: `Per votare deve pagare: ${mancanti.join(', ')}`,
+        quoteMancanti: mancanti,
+      })
+      expect(valuta([...pagati, ...mancanti])).toMatchObject({
+        stato: 'si',
+        motivo: 'Non deve pagare niente',
+      })
     }
   })
 
@@ -93,7 +106,7 @@ describe('valutaDirittoVoto', () => {
 
   it("chi e' inserito a fine anno e paga dall'anno dopo e' un nuovo iscritto, non un reiscritto", () => {
     const r = valutaDirittoVoto(adulto({ data_prima_iscrizione: 2025 }), [2026], ELEZIONI)
-    expect(r).toMatchObject({ stato: 'no', motivo: "Nuovo iscritto nell'anno 2026" })
+    expect(r).toMatchObject({ stato: 'no', motivo: 'Iscritto nel 2026: il primo anno non si vota' })
   })
 
   it('un vuoto piu vecchio di tre anni non conta', () => {

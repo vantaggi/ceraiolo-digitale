@@ -10,9 +10,8 @@ const {
   getMembersByGroup,
   getQuotaAuditList,
 } = await import('../db.js')
-const { addPDFHeader, createPDFTable, generatePDFFilename, generateSociPDF } = await import(
-  '../export.js'
-)
+const { addPDFHeader, createPDFTable, generatePDFFilename, generateSociPDF, rigaRinnovo } =
+  await import('../export.js')
 
 // Solo dati inventati
 const socio = (id, cognome, nome, extra = {}) => ({
@@ -88,6 +87,26 @@ describe('ordine negli elenchi', () => {
       [2, 2024],
       [2, 2026],
     ])
+  })
+})
+
+describe("Lista rinnovi: la casella vuota e' solo per chi deve pagare", () => {
+  const riga = (anni, extra) =>
+    rigaRinnovo(
+      socio(1, 'Rossi', 'Ada', {
+        data_prima_iscrizione: 2015,
+        tesseramenti: anni.map((anno) => ({ anno })),
+        ...extra,
+      }),
+      2026,
+    ).slice(2)
+  it.each([
+    ['ha pagato', [2025, 2026], {}, 'Niente', 'Già pagato'],
+    ['deve pagare', [2024], {}, '2025, 2026', ''],
+    ['minorenne', [2024], { data_nascita: '2014-01-01' }, 'Niente', 'Esente'],
+    ['fermo da anni', [2019], {}, 'Deve reiscriversi', ''],
+  ])('%s', (_, anni, extra, daPagare, casella) => {
+    expect(riga(anni, extra)).toEqual([daPagare, { text: casella }])
   })
 })
 

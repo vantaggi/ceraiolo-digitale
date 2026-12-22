@@ -97,7 +97,7 @@ describe('dividiCronologia: Anni precedenti', () => {
     ])
     expect(riassunto).toEqual({ da: 2010, a: 2023, pagati: 1, esenti: 0, nonPagati: 13 })
     expect(testoAnniPrecedenti(riassunto)).toBe(
-      '13 anni senza pagamento, 1 pagato: non sono arretrati',
+      '13 anni senza pagamento, 1 pagato: non servono per rinnovare',
     )
     // Gli anni rossi rimasti visibili sono proprio gli arretrati del riepilogo
     const arretrati = riepilogoSocio(socio, t, 2026).pagamento.arretrati
@@ -132,7 +132,7 @@ describe('dividiCronologia: Anni precedenti', () => {
   it('scrive solo le voci che ci sono', () => {
     expect(testoAnniPrecedenti({ pagati: 3, esenti: 2, nonPagati: 0 })).toBe('3 pagati, 2 esenti')
     expect(testoAnniPrecedenti({ pagati: 0, esenti: 1, nonPagati: 1 })).toBe(
-      '1 anno senza pagamento, 1 esente: non sono arretrati',
+      '1 anno senza pagamento, 1 esente: non servono per rinnovare',
     )
   })
 })

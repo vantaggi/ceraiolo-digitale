@@ -54,7 +54,7 @@ describe('propostaRegistrazione (Invio su un socio trovato)', () => {
     const p = proposta(socio({ data_prima_iscrizione: 2018 }), [2018, 2019])
     expect(p.registra).toBe(true)
     expect(p.arretrati).toEqual([])
-    expect(p.stato).toEqual({ testo: 'Da reiscrivere', tono: 'attenzione' })
+    expect(p.stato).toEqual({ testo: 'Deve reiscriversi', tono: 'attenzione' })
   })
 
   it("gia' pagato l'anno: non registra e dice perche", () => {

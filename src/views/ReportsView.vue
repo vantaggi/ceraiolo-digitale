@@ -566,7 +566,7 @@ const generaAventiDiritto = () =>
     }
     await generateAventiDirittoPDF(elenco, anno.value, { perManicchia: sezioni })
     const { si, regolarizza } = elenco.totali
-    return `PDF generato: ${si} con diritto, ${regolarizza} da regolarizzare`
+    return `PDF generato: ${si} possono votare, ${regolarizza} solo se pagano`
   })
 
 const generaPerManicchia = () =>

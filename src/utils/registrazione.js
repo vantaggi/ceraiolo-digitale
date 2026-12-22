@@ -108,7 +108,7 @@ export function propostaRegistrazione({ socio, anniPagati, anno, quote, sullaRic
     ...base,
     registra: true,
     stato: stato.daReiscrivere
-      ? { testo: 'Da reiscrivere', tono: 'attenzione' }
+      ? { testo: 'Deve reiscriversi', tono: 'attenzione' }
       : arretrati.length > 0
         ? { testo: `Arretrati: ${arretrati.join(', ')}`, tono: 'attenzione' }
         : { testo: `Da pagare ${anno}`, tono: 'neutro' },

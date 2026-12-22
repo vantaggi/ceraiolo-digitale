@@ -44,7 +44,9 @@ describe('filtraSoci', () => {
   it('i deceduti non compaiono, qualunque sia il modello', () => {
     const deceduto = socio(5, 'Espositi', { deceduto: true }, [2024, 2025, 2026])
     for (const id of MODELLI) {
-      expect(cognomi(filtraSoci([...soci, deceduto], statoDaModello(id, 2026)))).not.toContain('Espositi')
+      expect(cognomi(filtraSoci([...soci, deceduto], statoDaModello(id, 2026)))).not.toContain(
+        'Espositi',
+      )
     }
     expect(filtraSoci([{ ...deceduto, deceduto: 1 }], statoIniziale(2026))).toEqual([])
   })
@@ -56,7 +58,7 @@ describe('filtraSoci', () => {
     expect(elenco('all')).toHaveLength(4)
   })
 
-  it('maiuscole e minuscole non cambiano l\'ordine dei nomi', () => {
+  it("maiuscole e minuscole non cambiano l'ordine dei nomi", () => {
     const elenco = [
       { id: 1, cognome: 'rossi', nome: 'Bruno' },
       { id: 2, cognome: 'ROSSI', nome: 'Ada' },
@@ -142,7 +144,7 @@ describe('colonneReport e valoreCella', () => {
     stato.display.baseColumns = ['firma', 'dirittoVoto', 'cognomeNome']
     stato.display.yearColumns = [2026, 2024]
     expect(colonneReport(stato).map((c) => c.label)).toEqual([
-      'Diritto di voto',
+      'Può votare?',
       'Socio',
       '2024',
       '2026',
@@ -161,7 +163,7 @@ describe('colonneReport e valoreCella', () => {
       { testo: 'Rossi Prova' },
       { testo: '01/03/1980' },
       { testo: 'Maggiorenne' },
-      { testo: 'Regolarizza', stato: 'regolarizza' },
+      { testo: 'Solo se paga', stato: 'regolarizza' },
       { testo: '2024, 2025, 2026' },
       { testo: 'V', stato: 'V' },
       { testo: 'X', stato: 'X' },
@@ -282,8 +284,8 @@ describe('statoDaModello (Personalizza dai modelli pronti)', () => {
     expect(colonneReport(voto).map((c) => c.label)).toEqual([
       'Socio',
       'Manicchia',
-      'Diritto di voto',
-      'Arretrati',
+      'Può votare?',
+      'Perché',
       'Firma',
     ])
     expect(voto.sort.by).toBe('gruppo')
