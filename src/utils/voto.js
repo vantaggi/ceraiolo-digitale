@@ -83,7 +83,7 @@ export function valutaDirittoVoto(socio, anniPagati, annoElezione) {
     if (!inRegola(anno)) quoteMancanti.push(anno)
   }
   if (quoteMancanti.length === 0)
-    return { stato: 'si', motivo: 'Non deve pagare niente', quoteMancanti }
+    return { stato: 'si', motivo: 'Per votare non deve pagare niente', quoteMancanti }
   return {
     stato: 'regolarizza',
     motivo: `Per votare deve pagare: ${quoteMancanti.join(', ')}`,

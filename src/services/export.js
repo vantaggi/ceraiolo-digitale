@@ -200,6 +200,13 @@ export function createPDFTable(doc, headers, rows, startY, rowHeight = 7) {
       if (textW + 4 > headerRowHeight) headerRowHeight = textW + 4
     }
   })
+  // Un'intestazione piu' larga della sua colonna va a capo, non finisce sopra quella accanto
+  const intestazioni = headers.map((h, i) => {
+    if (h.orientation === 'vertical' || doc.getTextWidth(h.text) <= larghezze[i] - 3) return h.text
+    const righe = doc.splitTextToSize(h.text, larghezze[i] - 3)
+    headerRowHeight = Math.max(headerRowHeight, righe.length * INTERLINEA + 3)
+    return righe
+  })
 
   const drawHeader = () => {
     doc.setFillColor(183, 28, 28) // Rosso scuro
@@ -216,9 +223,9 @@ export function createPDFTable(doc, headers, rows, startY, rowHeight = 7) {
         const x = colPositions[index] + larghezze[index] / 2 + 1.2
         doc.text(header.text, x, currentY + headerRowHeight - 2, { angle: 90 })
       } else {
-        doc.text(header.text, xTesto(index), currentY + headerRowHeight / 2 + 1.2, {
-          align: allineamento[index],
-        })
+        const righe = [].concat(intestazioni[index]).length
+        const y = currentY + (headerRowHeight - (righe - 1) * INTERLINEA) / 2 + 1.2
+        doc.text(intestazioni[index], xTesto(index), y, { align: allineamento[index] })
       }
     })
     currentY += headerRowHeight
@@ -359,16 +366,20 @@ const colonneRinnovo = (anno) => [
 
 /**
  * Riga di quelle due liste. L'ultima casella e' vuota solo per chi deve ancora pagare, da
- * segnare a mano; per gli altri dice gia' com'e' (Cioti, 22 dicembre 2026).
+ * segnare a mano; per gli altri dice gia' com'e' (Cioti, 22 dicembre 2026). Chi quell'anno
+ * non era ancora iscritto e non deve niente ha "Non iscritto".
  */
 export const rigaRinnovo = (socio, anno) => {
   const anniPagati = (socio.tesseramenti || []).map((t) => Number(t.anno))
-  const giaPagato = { V: 'Già pagato', O: 'Esente' }[statoAnno(socio, anniPagati, anno)] || ''
+  const pagamento = calculatePaymentStatus(socio, anniPagati, anno)
+  const stato = statoAnno(socio, anniPagati, anno)
+  const devePagare = pagamento.daReiscrivere || pagamento.arretrati.length > 0
+  const casella = stato === 'V' ? 'Già pagato' : devePagare ? '' : TESTI_STATO_ANNO[stato]
   return [
     nomeCompleto(socio),
     socio.gruppo_appartenenza || '-',
-    descriviArretrati(calculatePaymentStatus(socio, anniPagati, anno)),
-    { text: giaPagato },
+    descriviArretrati(pagamento),
+    { text: casella },
   ]
 }
 
@@ -831,10 +842,10 @@ export async function generateNewMembersPDF(newMembers, year, ageCategory = 'tut
     // Header
     const ageCategoryText =
       {
-        tutti: 'Tutti',
+        tutti: 'Tutte le età',
         maggiorenni: 'Maggiorenni',
         minorenni: 'Minorenni',
-      }[ageCategory] || 'Tutti'
+      }[ageCategory] || 'Tutte le età'
 
     const headerY = addPDFHeader(
       doc,
@@ -913,14 +924,14 @@ export async function generateCompletePaymentListPDF(payments, ageCategory = 'tu
     // Header
     const ageCategoryText =
       {
-        tutti: 'Tutti',
+        tutti: 'Tutte le età',
         maggiorenni: 'Maggiorenni',
         minorenni: 'Minorenni',
-      }[ageCategory] || 'Tutti'
+      }[ageCategory] || 'Tutte le età'
 
     const headerY = addPDFHeader(
       doc,
-      'Tutti i pagamenti registrati',
+      'Pagamenti registrati',
       ageCategoryText,
       `Totale pagamenti: ${payments.length}`,
       logoData,
@@ -970,6 +981,12 @@ export async function generateCompletePaymentListPDF(payments, ageCategory = 'tu
       error: error.message,
     }
   }
+}
+
+/** Quota di un anno in parole, per una riga di getMembersByGroup. */
+export const cellaQuota = (member, anno) => {
+  const stato = statoAnno(member, (member.anni_pagati || []).map(Number), anno)
+  return { text: TESTI_STATO_ANNO[stato], color: COLORI_STATO_ANNO[stato] }
 }
 
 /**
@@ -1030,8 +1047,7 @@ export async function generateMembersByGroupPDF(
 
     // Prepara i dati per la tabella
     const tableData = members.map((member) => {
-      const stato = statoAnno(member, (member.anni_pagati || []).map(Number), year || annoDiOggi)
-      const statusCell = { text: TESTI_STATO_ANNO[stato], color: COLORI_STATO_ANNO[stato] }
+      const statusCell = cellaQuota(member, year || annoDiOggi)
 
       return [
         nomeCompleto(member),

@@ -366,7 +366,7 @@ Segui questa checklist per verificare che tutte le funzionalità siano operative
 
 ### Test 15.1: Riepilogo in alto
 
-- [ ] Apri un socio in regola: Quota "Pagata", Da pagare per rinnovare "Niente", Voto "Sì" con sotto "Non deve pagare niente"
+- [ ] Apri un socio in regola: Quota "Pagata", Da pagare per rinnovare "Niente", Voto "Sì" con sotto "Per votare non deve pagare niente"
 - [ ] Apri un socio con uno o due anni scoperti: Da pagare per rinnovare elenca gli anni, Voto "Solo se paga" con sotto "Per votare deve pagare: …"
 - [ ] Apri un socio che ha saltato due anni e poi ha ripreso a pagare: Voto "Solo se paga" con i due anni; registrati quelli, Voto "Sì"
 - [ ] Apri un socio fermo da piu' di 3 anni: Da pagare per rinnovare "Deve reiscriversi…", Voto "No"

@@ -95,7 +95,7 @@ describe('valutaDirittoVoto', () => {
       })
       expect(valuta([...pagati, ...mancanti])).toMatchObject({
         stato: 'si',
-        motivo: 'Non deve pagare niente',
+        motivo: 'Per votare non deve pagare niente',
       })
     }
   })

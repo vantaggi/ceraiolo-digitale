@@ -10,8 +10,14 @@ const {
   getMembersByGroup,
   getQuotaAuditList,
 } = await import('../db.js')
-const { addPDFHeader, createPDFTable, generatePDFFilename, generateSociPDF, rigaRinnovo } =
-  await import('../export.js')
+const {
+  addPDFHeader,
+  createPDFTable,
+  generatePDFFilename,
+  generateSociPDF,
+  rigaRinnovo,
+  cellaQuota,
+} = await import('../export.js')
 
 // Solo dati inventati
 const socio = (id, cognome, nome, extra = {}) => ({
@@ -104,9 +110,37 @@ describe("Lista rinnovi: la casella vuota e' solo per chi deve pagare", () => {
     ['ha pagato', [2025, 2026], {}, 'Niente', 'Già pagato'],
     ['deve pagare', [2024], {}, '2025, 2026', ''],
     ['minorenne', [2024], { data_nascita: '2014-01-01' }, 'Niente', 'Esente'],
+    ['maggiorenne mai iscritto', [], { data_prima_iscrizione: null }, '2026', ''],
+    ["iscritto dall'anno dopo", [2027], { data_prima_iscrizione: 2027 }, 'Niente', 'Non iscritto'],
+    [
+      'minorenne mai iscritto',
+      [],
+      { data_nascita: '2012-01-01', data_prima_iscrizione: null },
+      'Niente',
+      'Non iscritto',
+    ],
     ['fermo da anni', [2019], {}, 'Deve reiscriversi', ''],
   ])('%s', (_, anni, extra, daPagare, casella) => {
     expect(riga(anni, extra)).toEqual([daPagare, { text: casella }])
+  })
+})
+
+describe('Soci per manicchia: la parola della quota', () => {
+  it('dice la stessa cosa del filtro in regola', async () => {
+    await db.soci.bulkAdd([
+      socio(1, 'Anni', 'A', { data_prima_iscrizione: 2015 }),
+      socio(2, 'Bini', 'B', { data_prima_iscrizione: 2015 }),
+      socio(3, 'Cini', 'C', { data_prima_iscrizione: 2020, data_nascita: '2014-01-01' }),
+      socio(4, 'Dini', 'D', { data_prima_iscrizione: 2027 }),
+    ])
+    await db.tesseramenti.bulkAdd([pag('a', 1, 2026), pag('b', 2, 2025), pag('d', 4, 2027)])
+    const soci = await getMembersByGroup(null, 'tutti', 'tutti', 2026)
+    expect(soci.map((s) => [s.in_regola, cellaQuota(s, 2026).text])).toEqual([
+      [true, 'Pagata'],
+      [false, 'Da pagare'],
+      [true, 'Esente'],
+      [null, 'Non iscritto'],
+    ])
   })
 })
 
@@ -165,7 +199,21 @@ describe('PDF degli elenchi', () => {
     expect(generatePDFFilename('elenco')).toBe('elenco_2026-07-02.pdf')
   })
 
-  it("una data in una colonna stretta e centrata resta intera", () => {
+  it("un'intestazione piu' larga della colonna va a capo", () => {
+    const doc = new jsPDF()
+    const testi = testiDi(doc)
+    const colonne = Array.from({ length: 6 }, () => ({
+      text: 'Da pagare per rinnovare',
+      width: 46,
+    }))
+    createPDFTable(doc, colonne, [], 40)
+    for (const righe of testi) {
+      expect(righe.length).toBe(2)
+      for (const r of righe) expect(doc.getTextWidth(r)).toBeLessThanOrEqual(186 / 6 - 3)
+    }
+  })
+
+  it('una data in una colonna stretta e centrata resta intera', () => {
     const doc = new jsPDF()
     const testi = testiDi(doc)
     const strette = Array.from({ length: 12 }, () => ({ text: 'Nascita', width: 22 }))

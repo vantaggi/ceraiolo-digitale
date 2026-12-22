@@ -2377,7 +2377,7 @@ export async function getQuotaAuditList(targetYear) {
           socio,
           tesseramento: targetPayment,
           expectedQuota,
-          reason: 'Nuovo Iscritto (primo pagamento registrato)',
+          reason: 'Nuovo iscritto: primo pagamento registrato',
         })
       } else if (tipo === 'rientro') {
         anomalies.push({

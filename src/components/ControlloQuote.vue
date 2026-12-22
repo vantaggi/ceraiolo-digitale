@@ -119,11 +119,11 @@ const scaricaExcel = () => {
   try {
     const righe = risultati.value.map((item) => ({
       'Cognome e Nome': `${item.socio.cognome} ${item.socio.nome}`,
-      'Anno Rientro': item.tesseramento.anno,
+      Anno: item.tesseramento.anno,
       'Quota Pagata': `€ ${euro(item.tesseramento.quota_pagata)}`,
       Ricevuta: item.tesseramento.numero_ricevuta || '-',
       Blocchetto: item.tesseramento.numero_blocchetto || '-',
-      Motivazione: item.reason,
+      Perché: item.reason,
     }))
     exportToExcel(righe, `Audit_Quote_Rientri_${annoControllato.value}`)
   } catch (e) {
