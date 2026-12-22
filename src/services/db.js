@@ -17,8 +17,8 @@ import { elencoRecupero } from '@/utils/recupero'
 import { controllaDati } from '@/utils/controlliDati'
 import { calcolaStatisticheAnnuali } from '@/utils/statistiche'
 import { anniPagatiPerSocio, passaFiltri } from '@/utils/ricercaSoci'
-import { isIscritto, isNuovo, iscrittoTraAnni } from '@/utils/iscrizione'
-import { isDeceduto } from '@/utils/socio'
+import { inRegolaNellAnno, isIscritto, isNuovo, iscrittoTraAnni } from '@/utils/iscrizione'
+import { isDeceduto, senzaDeceduti } from '@/utils/socio'
 import { giornoLocale } from '@/utils/data'
 import { confrontaNomi, normalizzaTesto } from '@/utils/testo'
 
@@ -1502,7 +1502,8 @@ export async function getNewMembersByYear(year, ageCategory = 'tutti') {
     const anno = Number(year)
 
     // Nuovo: primo anno di iscrizione, con la definizione del glossario (utils/iscrizione.js)
-    return allMembers
+    // I deceduti non compaiono (Cioti, 22 dicembre 2026)
+    return senzaDeceduti(allMembers)
       .filter((member) => isNuovo(member, anniPagati.get(Number(member.id)) || [], anno))
       .filter((member) => passaFiltroEta(member, ageCategory, anno))
       .map((member) => ({
@@ -1567,7 +1568,8 @@ export async function getCompletePaymentList(
 }
 
 /**
- * Generates a list of members by membership group with age and payment status filters
+ * Generates a list of members by membership group with age and payment status filters.
+ * I deceduti non compaiono (Cioti, 22 dicembre 2026).
  * @param {string} gruppo - The membership group to filter by (optional)
  * @param {string} ageCategory - Filter: 'tutti', 'maggiorenni', or 'minorenni'
  * @param {string} paymentStatus - Filter: 'tutti', 'in_regola', or 'non_in_regola'
@@ -1596,7 +1598,7 @@ export async function getMembersByGroup(
       sociQuery = sociQuery.filter((socio) => socio.gruppo_appartenenza === gruppo)
     }
 
-    const soci = await sociQuery.toArray()
+    const soci = senzaDeceduti(await sociQuery.toArray())
     console.log('Soci found after group filter:', soci.length)
 
     const result = []
@@ -1615,14 +1617,14 @@ export async function getMembersByGroup(
 
       // Calculate status using shared utility - uses the selected reference year
       const status = calculatePaymentStatus(socio, paidYears, targetYear)
-      const isInRegola = status.inRegola
+      const isInRegola = inRegolaNellAnno(socio, paidYears.map(Number), targetYear)
 
       // Apply payment status filter
       let includeByPaymentStatus = true
       if (paymentStatus === 'in_regola') {
-        includeByPaymentStatus = isInRegola
+        includeByPaymentStatus = isInRegola === true
       } else if (paymentStatus === 'non_in_regola') {
-        includeByPaymentStatus = !isInRegola
+        includeByPaymentStatus = isInRegola === false
       }
 
       console.log(

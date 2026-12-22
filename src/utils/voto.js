@@ -7,11 +7,14 @@
  *   l'anno della reiscrizione conta come un primo anno.
  * - Se mancano gli ultimi anni ma il quarto anno indietro e' pagato, il socio
  *   puo' regolarizzare (pagare gli arretrati) e poi votare.
+ * - Vale lo stesso per chi e' gia' tornato a pagare: gli anni saltati di recente si
+ *   saldano, uno o due che siano, e poi si vota (Cioti, 22 dicembre 2026). Chi ne ha
+ *   saltati tre o piu' di fila e' reiscritto e non deve niente.
  *
  * Gli anni da minorenne contano come anni in regola (esenzione, vedi payment.js).
  */
 import { isExemptFromPayment, MAX_ANNI_ARRETRATI } from './payment'
-import { annoIscrizione, isIscritto } from './iscrizione'
+import { annoIscrizione, isIscritto, isNuovo } from './iscrizione'
 
 export { annoIscrizione }
 
@@ -54,13 +57,25 @@ export function valutaDirittoVoto(socio, anniPagati, annoElezione) {
   if (primoInRegola === null) {
     return no(`Nessun pagamento dal ${inizio} al ${annoElezione}`)
   }
+  // Prima di quell'anno c'e' un vuoto: se dura meno di tre anni il socio non e' stato
+  // cancellato, e deve anche gli anni del vuoto che cadono nella finestra
+  let anniDovutiDa = primoInRegola
+  const limite = Math.max(primoInRegola - MAX_ANNI_ARRETRATI, iscrizione)
+  for (let anno = primoInRegola - 1; anno >= limite; anno--) {
+    if (inRegola(anno)) {
+      anniDovutiDa = inizio
+      break
+    }
+  }
   // Reiscritto dopo la cancellazione: l'anno della reiscrizione conta come primo anno
-  if (primoInRegola === annoElezione) {
-    return no(`Socio reiscritto nell'anno ${annoElezione}`)
+  if (anniDovutiDa === annoElezione) {
+    return isNuovo(socio, anniPagati, annoElezione)
+      ? no(`Nuovo iscritto nell'anno ${annoElezione}`)
+      : no(`Socio reiscritto nell'anno ${annoElezione}`)
   }
 
   const quoteMancanti = []
-  for (let anno = primoInRegola; anno <= annoElezione; anno++) {
+  for (let anno = anniDovutiDa; anno <= annoElezione; anno++) {
     if (!inRegola(anno)) quoteMancanti.push(anno)
   }
   if (quoteMancanti.length === 0) return { stato: 'si', motivo: '', quoteMancanti }

@@ -41,6 +41,21 @@ describe('filtraSoci', () => {
     socio(4, 'Dorati', { gruppo_appartenenza: '' }, [2025]),
   ]
 
+  it('i deceduti non compaiono, qualunque sia il modello', () => {
+    const deceduto = socio(5, 'Espositi', { deceduto: true }, [2024, 2025, 2026])
+    for (const id of MODELLI) {
+      expect(cognomi(filtraSoci([...soci, deceduto], statoDaModello(id, 2026)))).not.toContain('Espositi')
+    }
+    expect(filtraSoci([{ ...deceduto, deceduto: 1 }], statoIniziale(2026))).toEqual([])
+  })
+
+  it("chi non era ancora iscritto non sta ne' tra in regola ne' tra non in regola", () => {
+    const elenco = (paymentStatus) => cognomi(filtraSoci(soci, conFiltri(2022, { paymentStatus })))
+    expect(elenco('in_regola')).toEqual(['Celesti'])
+    expect(elenco('morosi')).toEqual(['Azzurri'])
+    expect(elenco('all')).toHaveLength(4)
+  })
+
   it('maiuscole e minuscole non cambiano l\'ordine dei nomi', () => {
     const elenco = [
       { id: 1, cognome: 'rossi', nome: 'Bruno' },

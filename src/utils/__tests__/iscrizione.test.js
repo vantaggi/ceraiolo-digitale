@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isIscritto, isNuovo, iscrittoTraAnni, movimentoAnno } from '../iscrizione'
+import { inRegolaNellAnno, isIscritto, isNuovo, iscrittoTraAnni, movimentoAnno } from '../iscrizione'
 
 // Soci inventati. Le definizioni sono quelle di docs/GLOSSARIO.md.
 const adulto = (extra = {}) => ({ data_nascita: '1980-01-01', ...extra })
@@ -77,5 +77,41 @@ describe('iscrittoTraAnni: gli anni da minorenne contano come pagati (Cioti, 10 
 
   it('senza anno di iscrizione ne pagamenti non e iscritto, come in statoAnno', () => {
     expect(iscrittoTraAnni(ragazzo(), [], 2020, 2027)).toBe(false)
+  })
+})
+
+describe('nuovo: inserito a fine anno, paga dall anno dopo', () => {
+  const luca = adulto({ data_prima_iscrizione: 2026 })
+  it("e' nuovo nell'anno che paga, e solo in quello", () => {
+    expect([2026, 2027, 2028].map((a) => movimentoAnno(luca, [2027, 2028], a))).toEqual([
+      null,
+      'nuovo',
+      'confermato',
+    ])
+  })
+  it("un anno dichiarato piu' vecchio non e' di un nuovo", () => {
+    expect(movimentoAnno(adulto({ data_prima_iscrizione: 2010 }), [2026], 2026)).toBe('rientro')
+  })
+  it("chi era gia' in regola l'anno prima, anche da minorenne esente, non e' nuovo", () => {
+    expect(isNuovo(adulto({ data_prima_iscrizione: 2026 }), [2026, 2027], 2027)).toBe(false)
+    const socio = { data_nascita: '2009-01-01', data_prima_iscrizione: 2026 }
+    expect(isNuovo(socio, [2027], 2027)).toBe(false)
+  })
+})
+
+describe('inRegolaNellAnno', () => {
+  it("chi non ha ne' anno dichiarato ne' pagamenti non e' un iscritto", () => {
+    expect(inRegolaNellAnno(adulto(), [], 2026)).toBeNull()
+  })
+  it('in regola, non in regola, non ancora iscritto', () => {
+    expect(inRegolaNellAnno(adulto(), [2025, 2026], 2026)).toBe(true)
+    expect(inRegolaNellAnno(adulto(), [2025], 2026)).toBe(false)
+    expect(inRegolaNellAnno(adulto(), [2020], 2026)).toBe(false) // da reiscrivere
+    expect(inRegolaNellAnno(adulto(), [2027], 2026)).toBeNull()
+  })
+  it("il minorenne iscritto e' in regola, quello mai iscritto non conta", () => {
+    const nato = { data_nascita: '2015-01-01' }
+    expect(inRegolaNellAnno({ ...nato, data_prima_iscrizione: 2024 }, [], 2026)).toBe(true)
+    expect(inRegolaNellAnno(nato, [], 2026)).toBeNull()
   })
 })

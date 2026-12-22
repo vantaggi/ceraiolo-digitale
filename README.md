@@ -147,8 +147,8 @@ npm run format
 # Build per produzione
 npm run build
 
-# Avvio server produzione locale (Windows)
-start-server.bat
+# Prova locale della build
+npm run preview
 ```
 
 ## Configurazione IDE Consigliata

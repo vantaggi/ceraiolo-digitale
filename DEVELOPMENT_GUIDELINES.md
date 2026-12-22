@@ -290,17 +290,11 @@ npm run build
 
 ### Server Produzione
 
-Per servire l'app in produzione su Windows:
+L'app e' pubblicata su GitHub Pages a ogni unione su `main` e, una volta installata, funziona senza internet. Per provare la build in locale:
 
 ```bash
-start-server.bat
+npm run preview
 ```
-
-Questo script:
-
-- Installa automaticamente `serve` se necessario
-- Avvia server sulla porta 3000
-- Apre automaticamente il browser
 
 ## 12. Troubleshooting
 

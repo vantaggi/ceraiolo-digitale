@@ -12,7 +12,7 @@ vi.mock('@/services/db', () => ({
     },
     tesseramenti: { where: () => ({ equals: () => ({ count: async () => 0 }) }) },
   },
-  getAllSociWithTesseramenti: async () => [],
+  getAllSociWithTesseramenti: vi.fn(async () => []),
   addTesseramenti: vi.fn(),
   applyFiltersAndSearch: vi.fn(async () => [SOCIO]),
   getAnniPagatiDiSoci: async () => new Map(),
@@ -28,9 +28,12 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: indirizzo.push, replace: vi.fn() }),
   RouterLink: { template: '<a><slot /></a>' },
 }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
+vi.mock('vue-toastification', () => ({ useToast: () => toast }))
 
-const { addTesseramenti, applyFiltersAndSearch, getRecentActivity } = await import('@/services/db')
+const { addTesseramenti, applyFiltersAndSearch, getAllSociWithTesseramenti, getRecentActivity } =
+  await import('@/services/db')
+const { generateAndDownloadSociPDF } = await import('@/services/export')
 const { default: HomeView } = await import('../HomeView.vue')
 
 const aggiorna = vi.fn()
@@ -86,6 +89,27 @@ describe('Home: ricerca e pagamento', () => {
     await flushPromises()
     expect(addTesseramenti).toHaveBeenCalledTimes(1)
     expect(aggiorna).toHaveBeenCalledTimes(1)
+  })
+
+  it('il PDF della pagina Soci lascia fuori i deceduti e lo dice', async () => {
+    sessionStorage.setItem('ricerca_soci', JSON.stringify({ searchTerm: 'rossi' }))
+    const deceduto = { id: 2, cognome: 'Rossi', nome: 'Aldo', deceduto: true }
+    applyFiltersAndSearch.mockResolvedValue([SOCIO, deceduto])
+    getAllSociWithTesseramenti.mockResolvedValueOnce([SOCIO, deceduto])
+    const wrapper = await monta()
+    await new Promise((r) => setTimeout(r, 320))
+    const esporta = () =>
+      wrapper.findAll('button').find((b) => b.text().includes('Esporta PDF')).trigger('click')
+    await esporta()
+    await flushPromises()
+    expect(generateAndDownloadSociPDF).toHaveBeenCalledWith([SOCIO])
+    expect(toast.success).toHaveBeenCalledWith('PDF generato: 1 deceduto escluso')
+    getAllSociWithTesseramenti.mockResolvedValueOnce([deceduto])
+    await esporta()
+    await flushPromises()
+    expect(generateAndDownloadSociPDF).toHaveBeenCalledTimes(1)
+    expect(toast.info).toHaveBeenCalledTimes(1)
+    applyFiltersAndSearch.mockResolvedValue([SOCIO])
   })
 
   it("le modifiche di oggi mostrano l'ora, quelle di prima anche il giorno", async () => {

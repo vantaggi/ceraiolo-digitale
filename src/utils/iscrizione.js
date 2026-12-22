@@ -3,7 +3,7 @@
  * ciascuna. Andamento del tesseramento, report e scheda socio usano queste e non una
  * copia della regola. Eta', esenzione e arretrati stanno in payment.js, il voto in voto.js.
  */
-import { annoIscrizione, statoAnno } from './payment'
+import { annoIscrizione, calculatePaymentStatus, statoAnno } from './payment'
 
 export { annoIscrizione }
 
@@ -18,6 +18,21 @@ export { annoIscrizione }
 export function isIscritto(socio, anniPagati, anno) {
   const stato = statoAnno(socio, anniPagati, anno)
   return stato === 'V' || stato === 'O'
+}
+
+/**
+ * In regola o no in un anno, per i filtri dei report. Chi quell'anno non era ancora
+ * iscritto, o non lo e' mai stato (nessun anno dichiarato, nessun pagamento), resta fuori
+ * da tutti e due gli elenchi (Cioti, 22 dicembre 2026).
+ * @param {object} socio
+ * @param {Array<number>} anniPagati
+ * @param {number} anno
+ * @returns {boolean|null} true in regola, false non in regola, null non ancora iscritto
+ */
+export function inRegolaNellAnno(socio, anniPagati, anno) {
+  if (isIscritto(socio, anniPagati, anno)) return true
+  if (annoIscrizione(socio, anniPagati) === null) return null
+  return calculatePaymentStatus(socio, anniPagati, anno).inRegola ? null : false
 }
 
 /**
@@ -40,19 +55,23 @@ export function iscrittoTraAnni(socio, anniPagati, primo, ultimo) {
 
 /**
  * Nuovo in un anno: iscritto, ed e' il suo anno di iscrizione (il primo tra l'anno
- * dichiarato e il primo pagamento).
+ * dichiarato e il primo pagamento). Chi viene inserito a fine anno e paga dall'anno dopo
+ * e' nuovo nell'anno che paga (Cioti, 22 dicembre 2026). Solo l'anno subito dopo: un anno
+ * dichiarato piu' vecchio e' di chi c'era gia', con i primi pagamenti non registrati.
  * @param {object} socio
  * @param {Array<number>} anniPagati
  * @param {number} anno
  * @returns {boolean}
  */
 export function isNuovo(socio, anniPagati, anno) {
-  return annoIscrizione(socio, anniPagati) === anno && isIscritto(socio, anniPagati, anno)
+  if (!isIscritto(socio, anniPagati, anno)) return false
+  const iscrizione = annoIscrizione(socio, anniPagati)
+  return iscrizione === anno || (iscrizione === anno - 1 && !isIscritto(socio, anniPagati, anno - 1))
 }
 
 /**
  * Che cosa e' successo a un socio in un anno, rispetto all'anno prima.
- * - 'nuovo': primo anno di iscrizione.
+ * - 'nuovo': primo anno di iscrizione (isNuovo).
  * - 'rientro': iscritto dopo almeno un anno fuori (anche chi era da reiscrivere).
  * - 'confermato': iscritto anche l'anno prima.
  * - 'non-rinnovato': iscritto l'anno prima ma non in questo.
@@ -65,6 +84,6 @@ export function isNuovo(socio, anniPagati, anno) {
 export function movimentoAnno(socio, anniPagati, anno) {
   const prima = isIscritto(socio, anniPagati, anno - 1)
   if (!isIscritto(socio, anniPagati, anno)) return prima ? 'non-rinnovato' : null
-  if (annoIscrizione(socio, anniPagati) === anno) return 'nuovo'
+  if (isNuovo(socio, anniPagati, anno)) return 'nuovo'
   return prima ? 'confermato' : 'rientro'
 }

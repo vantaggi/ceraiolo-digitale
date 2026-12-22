@@ -106,3 +106,18 @@ describe("l'eta' si conta nell'anno del report, non oggi", () => {
     ])
   })
 })
+
+describe('soci per manicchia: in regola, non in regola, deceduti', () => {
+  it("chi non era ancora iscritto non sta ne' tra in regola ne' tra non in regola", async () => {
+    const elenco = async (stato) => cognomi(await getMembersByGroup(null, 'tutti', stato, 2020))
+    expect(await elenco('in_regola')).toEqual(['Delta'])
+    expect(await elenco('non_in_regola')).toEqual([])
+    expect(await elenco('tutti')).toEqual(['Alfa', 'Beta', 'Delta', 'Gamma'])
+  })
+
+  it('un deceduto non compare', async () => {
+    await db.soci.update(2, { deceduto: true })
+    expect(cognomi(await getMembersByGroup(null, 'tutti', 'tutti', 2026))).not.toContain('Beta')
+    expect(cognomi(await getNewMembersByYear(2026))).toEqual(['Alfa', 'Gamma'])
+  })
+})
