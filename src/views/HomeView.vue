@@ -213,7 +213,8 @@ const vaiAllaRicerca = () => {
 
 const checkSearchFocus = () => {
   if (route.query.action === 'search') {
-    setTimeout(vaiAllaRicerca, 100)
+    // Solo il fuoco: selezionando adesso si cancellerebbe una lettera gia' scritta
+    setTimeout(() => searchInput.value?.focus(), 100)
     router.replace({ query: {} })
   }
 }

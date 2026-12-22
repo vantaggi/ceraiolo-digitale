@@ -321,7 +321,11 @@ const resetForm = async () => {
 watch(
   () => props.show,
   (show) => {
-    if (show) resetForm()
+    if (!show) return
+    // Subito, non dopo la lettura dei dati: senza anni "Salva" e' spento e la finestra
+    // si aprirebbe senza il fuoco (Esc non la chiude)
+    selectedYears.value = [...props.yearsToPay]
+    resetForm()
   },
   { immediate: true },
 )

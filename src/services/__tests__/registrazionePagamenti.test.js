@@ -67,6 +67,7 @@ it.each([
   ['Nicolò', [1, 2]],
   ["nicolo'", [1, 2]],
   ["d'angelo", [2]],
+  ["''", []],
 ])('searchSoci "%s" non guarda accenti e apostrofi', async (testo, ids) => {
   expect((await searchSoci(testo)).map((s) => s.id)).toEqual(ids)
 })
