@@ -118,7 +118,7 @@ describe('backup e ripristino: il giro completo non perde dati', () => {
     const [voce] = await db.local_changes.toArray()
     expect(voce.old_data).toMatchObject({ id_tesseramento: 'p1', anno: 2025, quota_pagata: 10 })
     const [ultima] = await getRecentActivity(1)
-    expect(ultima.description).toBe('Cancellato pagamento 2025')
+    expect(ultima.description).toBe('Cancellato pagamento 2025 di Prova Mario')
   })
 
   it('un backup vecchio senza la colonna old_data si ripristina lo stesso', async () => {
@@ -147,6 +147,16 @@ describe('"Correggi" (blocchetti e ricevute scambiati)', () => {
     // il 777 (falso, creato dallo storico) va via; il 40 appena consegnato resta
     expect(rimasti).toEqual([2, 40])
   })
+
+  it('lascia una riga nel registro delle modifiche', async () => {
+    await db.blocchetti.clear()
+    await db.blocchetti.add({ numero_blocchetto: 777, assegnato_a: 'Auto-Importato da Storico' })
+    await normalizeDatabaseData()
+    expect(await db.local_changes.where('table_name').equals('correzione').count()).toBe(1)
+    // Niente da correggere: niente riga
+    await normalizeDatabaseData()
+    expect(await db.local_changes.where('table_name').equals('correzione').count()).toBe(1)
+  })
 })
 
 describe('registro delle modifiche', () => {
@@ -162,7 +172,7 @@ describe('registro delle modifiche', () => {
     expect(voce.old_data.quota_pagata).toBe(10)
     expect(voce.new_data.quota_pagata).toBe(25)
     const [ultima] = await getRecentActivity(1)
-    expect(ultima.description).toBe('Modificata quota 2025')
+    expect(ultima.description).toBe('Modificata quota 2025 di Prova Mario')
   })
 
   it('una quota riscritta uguale non riempie il registro', async () => {

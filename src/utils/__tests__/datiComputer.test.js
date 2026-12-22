@@ -59,6 +59,7 @@ describe('righeDatiComputer (Impostazioni › Dati)', () => {
     [{ attivo: false }, 'Spento', 'attenzione'],
     [{ autorizzato: false }, 'In pausa', 'attenzione'],
     [{}, 'Attivo · ultimo 10 min fa', undefined],
+    [{ fallito: true }, 'Non riuscito · ultimo 10 min fa', 'attenzione'],
     [{ ultimo: null }, 'Attivo · ultimo mai', undefined],
   ])('backup %o: %s', (cambio, valore, tono) => {
     const r = riga(righeDatiComputer({ ...base, backup: { ...backupAttivo, ...cambio } }), 'backup')

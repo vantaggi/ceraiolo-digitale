@@ -100,6 +100,11 @@ db.blocchetti.hook('creating', triggerBackup)
 db.blocchetti.hook('updating', triggerBackup)
 db.blocchetti.hook('deleting', triggerBackup)
 
+// Anche quote, sfondo della tessera e manicchie: la copia e' "a ogni modifica"
+db.settings.hook('creating', triggerBackup)
+db.settings.hook('updating', triggerBackup)
+db.settings.hook('deleting', triggerBackup)
+
 // A utility function to check if the database is empty.
 // We'll use this to decide whether to show the import screen.
 export async function isDatabaseEmpty() {
@@ -308,7 +313,7 @@ export async function syncBlocchettiFromTesseramenti() {
         const maxR = validRicevute.length > 0 ? Math.max(...validRicevute) : 50
 
         // Find earliest payment date roughly
-        let earliestStr = new Date().toISOString().split('T')[0]
+        let earliestStr = giornoLocale()
         if (data.dates && data.dates.length > 0) {
           const earliestTime = Math.min(...data.dates)
           earliestStr = new Date(earliestTime).toISOString().split('T')[0]
@@ -317,9 +322,7 @@ export async function syncBlocchettiFromTesseramenti() {
         // Se il blocchetto ha origini nell'anno scorso o prima, è verosimilmente già Restituito fine anno
         let dataRestituzione = null
         if (new Date(earliestStr).getFullYear() < new Date().getFullYear()) {
-          dataRestituzione = new Date(new Date(earliestStr).getFullYear(), 11, 31)
-            .toISOString()
-            .split('T')[0] // 31 Dicembre
+          dataRestituzione = `${new Date(earliestStr).getFullYear()}-12-31`
         }
 
         toAdd.push({
@@ -391,7 +394,7 @@ export async function removeCustomGroup(groupName) {
 export async function renameGroup(oldName, newName) {
   if (!oldName || !newName || oldName === newName) return 0
 
-  return await db.transaction('rw', [db.soci, db.settings], async () => {
+  return await db.transaction('rw', [db.soci, db.settings, db.local_changes], async () => {
     // 1. Update all members
     const membersToUpdate = await db.soci.where('gruppo_appartenenza').equals(oldName).toArray()
     let updatedCount = 0
@@ -414,6 +417,14 @@ export async function renameGroup(oldName, newName) {
       await updateSetting('defined_groups', uniqueGroups)
     }
 
+    // Una riga sola nel registro, non una per socio
+    await logLocalChange(
+      'manicchie',
+      oldName,
+      'UPDATE',
+      { nome: oldName },
+      { nome: newName.trim(), soci: updatedCount },
+    )
     return updatedCount
   })
 }
@@ -818,7 +829,7 @@ export async function exportDatabaseToSqlite(customFilename = null) {
         table_name TEXT,
         change_type TEXT,
         record_id TEXT,
-        timestamp TEXT,
+        timestamp INTEGER, -- millisecondi: come TEXT tornava "1797...0" e non era piu' una data
         new_data TEXT, -- JSON string
         old_data TEXT -- JSON string: i dati di prima (socio o pagamento eliminato)
       );
@@ -1029,7 +1040,8 @@ export async function cleanupChangeLog() {
  */
 export async function exportChangeLog() {
   try {
-    const changes = await db.local_changes.orderBy('timestamp').toArray()
+    // Per id, che cresce sempre: l'ora di una riga ripristinata puo' essere testo
+    const changes = await db.local_changes.orderBy('id').toArray()
 
     const exportData = {
       export_type: 'changelog',
@@ -1039,7 +1051,7 @@ export async function exportChangeLog() {
 
     const jsonString = JSON.stringify(exportData, null, 2)
     const blob = new Blob([jsonString], { type: 'application/json' })
-    const filename = `changelog_${new Date().toISOString().split('T')[0]}.json`
+    const filename = `changelog_${giornoLocale()}.json`
 
     return {
       success: true,
@@ -1381,23 +1393,23 @@ export async function addSocio(socioData) {
   }
 
   try {
-    // Generate the next ID by finding the maximum existing ID
-    const allSoci = await db.soci.toArray()
-    const maxId = allSoci.length > 0 ? Math.max(...allSoci.map((s) => s.id)) : 0
-    const newId = maxId + 1
-
-    const socioRecord = {
-      id: newId,
-      cognome: socioData.cognome,
-      nome: socioData.nome,
-      data_nascita: socioData.data_nascita,
-      luogo_nascita: socioData.luogo_nascita,
-      gruppo_appartenenza: socioData.gruppo_appartenenza,
-      data_prima_iscrizione: socioData.data_prima_iscrizione || new Date().getFullYear(),
-      note: socioData.note || '',
-    }
-
-    await db.soci.add(socioRecord)
+    // Id e scrittura insieme: con due schede aperte due soci non prendono lo stesso numero
+    const socioRecord = await db.transaction('rw', db.soci, async () => {
+      const ids = await db.soci.toCollection().primaryKeys()
+      const record = {
+        id: Math.max(0, ...ids.map(Number)) + 1,
+        cognome: socioData.cognome,
+        nome: socioData.nome,
+        data_nascita: socioData.data_nascita,
+        luogo_nascita: socioData.luogo_nascita,
+        gruppo_appartenenza: socioData.gruppo_appartenenza,
+        data_prima_iscrizione: socioData.data_prima_iscrizione || new Date().getFullYear(),
+        note: socioData.note || '',
+      }
+      await db.soci.add(record)
+      return record
+    })
+    const newId = socioRecord.id
 
     // Log the change for tracking
     await logLocalChange('soci', newId, 'create', null, socioRecord)
@@ -1945,6 +1957,12 @@ export async function getEconomicStats(year) {
   }
 }
 
+/** Ora di una riga del registro in millisecondi, anche se un ripristino l'ha resa testo. */
+const oraRegistro = (ora) => {
+  const numero = Number(ora)
+  return ora !== null && ora !== '' && Number.isFinite(numero) ? numero : ora
+}
+
 /**
  * Returns a list of the most recent database activities
  * @param {number} limit - Max number of items
@@ -1954,7 +1972,31 @@ export async function getRecentActivity(limit = 10) {
   try {
     // We'll look at the last N tesseramenti records as they represent "Success"
     // Alternatively, query local_changes for more variety (create soci, etc)
-    const changes = await db.local_changes.orderBy('timestamp').reverse().limit(limit).toArray()
+    // Per id, che cresce sempre: dopo un ripristino fatto prima di dicembre 2026 l'ora delle
+    // righe e' testo, che nell'indice viene dopo ogni numero e copriva le modifiche nuove
+    const changes = await db.local_changes.orderBy('id').reverse().limit(limit).toArray()
+    // Di una cancellazione contano i dati di prima (dopo un ripristino new_data e' {})
+    const datiDi = (c) =>
+      String(c.change_type).toLowerCase() === 'delete' ? c.old_data : c.new_data
+    const idSoci = changes
+      .filter((c) => c.table_name === 'tesseramenti')
+      .map((c) => Number(datiDi(c)?.id_socio))
+      .filter(Number.isInteger)
+    const nomi = await getNomiSoci(idSoci)
+    const di = (c) => {
+      const id = Number(datiDi(c)?.id_socio)
+      // Il numero di un socio eliminato passa al prossimo nuovo: le righe piu' vecchie della
+      // sua creazione sono di un'altra persona
+      const diUnAltro = changes.some(
+        (x) =>
+          x.id > c.id &&
+          x.table_name === 'soci' &&
+          String(x.change_type).toLowerCase() === 'create' &&
+          Number(x.record_id) === id,
+      )
+      const s = diUnAltro ? null : nomi.get(id)
+      return s ? ` di ${[s.cognome, s.nome].filter(Boolean).join(' ')}` : ''
+    }
 
     return changes.map((c) => {
       // Alcune funzioni scrivono il tipo in maiuscolo ('UPDATE', 'DELETE'): la Home
@@ -1973,14 +2015,25 @@ export async function getRecentActivity(limit = 10) {
         case 'tesseramenti':
           description =
             tipo === 'create'
-              ? `Registrato pagamento ${c.new_data?.anno} per ${c.new_data?.id_socio}` // ID only if we don't have lookup
+              ? `Registrato pagamento ${c.new_data?.anno}${di(c)}`
               : tipo === 'update'
-                ? `Modificata quota ${c.new_data?.anno ?? ''}`.trim()
-                : `Cancellato pagamento ${c.old_data?.anno ?? ''}`.trim()
+                ? `Modificata quota ${c.new_data?.anno ?? ''}${di(c)}`.trim()
+                : `Cancellato pagamento ${c.old_data?.anno ?? ''}${di(c)}`.trim()
           break
         case 'settings':
           description =
             c.record_id === 'quotePerAnno' ? 'Quote per anno modificate' : 'Impostazioni modificate'
+          break
+        case 'blocchetti': {
+          const verbo = { create: 'Assegnato', delete: 'Eliminato' }[tipo] || 'Modificato'
+          description = `${verbo} blocchetto ${datiDi(c)?.numero_blocchetto ?? ''}`.trim()
+          break
+        }
+        case 'manicchie':
+          description = `Rinominata manicchia: ${c.old_data?.nome} in ${c.new_data?.nome}`
+          break
+        case 'correzione':
+          description = `Corretti blocchetti e ricevute: ${c.new_data?.pagamenti} pagamenti, ${c.new_data?.blocchetti} blocchetti`
           break
         default:
           description = `${c.change_type} in ${c.table_name}`
@@ -1989,7 +2042,7 @@ export async function getRecentActivity(limit = 10) {
       return {
         id: c.id,
         type: tipo,
-        timestamp: c.timestamp,
+        timestamp: oraRegistro(c.timestamp),
         description: description,
         data: c.new_data,
       }
@@ -2040,6 +2093,18 @@ export async function importDatabaseFromSqlite(file) {
     // Un file senza soci sostituirebbe l'archivio con il vuoto
     if (!sociNelFile) {
       throw new Error('Il file non contiene soci: i dati attuali restano come sono.')
+    }
+    // Un file rovinato a meta' si apre lo stesso: meglio saperlo prima di svuotare l'archivio
+    let integro = false
+    try {
+      integro = sqliteDb.exec('PRAGMA integrity_check')[0]?.values[0]?.[0] === 'ok'
+    } catch {
+      // illeggibile: rovinato
+    }
+    if (!integro) {
+      throw new Error(
+        'Il file del backup è rovinato: i dati attuali restano come sono. Prova con la copia di un altro giorno.',
+      )
     }
     // Tabelle che un file vecchio o un database iniziale non ha: quelle dell'app restano
     const haTabella = (nome) =>
@@ -2107,81 +2172,47 @@ export async function importDatabaseFromSqlite(file) {
           await db.tesseramenti.bulkAdd(tessObjects)
         }
 
-        // --- IMPORT SETTINGS ---
-        try {
-          const settingsResult = sqliteDb.exec('SELECT * FROM Settings')
-          if (settingsResult.length > 0) {
-            const columns = settingsResult[0].columns
-            const values = settingsResult[0].values
-
-            const settingsObjects = values.map((row) => {
-              const obj = {}
-              columns.forEach((col, i) => {
-                obj[col] = row[i]
-              })
-              // Parse JSON value
-              if (obj.value) {
-                try {
-                  obj.value = JSON.parse(obj.value)
-                } catch {
-                  // Keep as string if parse fails
-                }
-              }
-              return obj
-            })
-
-            await db.settings.bulkAdd(settingsObjects)
+        // Le tabelle che un backup vecchio non ha si saltano; se ci sono ma non si leggono,
+        // l'errore annulla tutto e i dati di prima restano
+        const righe = (tabella) => {
+          const [risultato] = sqliteDb.exec(`SELECT * FROM ${tabella}`)
+          if (!risultato) return []
+          const { columns, values } = risultato
+          return values.map((riga) => Object.fromEntries(columns.map((c, i) => [c, riga[i]])))
+        }
+        const daJson = (valore) => {
+          if (!valore) return valore
+          try {
+            return JSON.parse(valore)
+          } catch {
+            return valore // testo semplice
           }
-        } catch {
-          console.warn('Settings table not found in backup (Legacy backup?)')
+        }
+
+        // --- IMPORT SETTINGS ---
+        if (haImpostazioni) {
+          await db.settings.bulkAdd(
+            righe('Settings').map((r) => ({ ...r, value: daJson(r.value) })),
+          )
         }
 
         // --- IMPORT BLOCCHETTI ---
         // Un backup vecchio senza la tabella lascia i blocchetti come sono
-        let blocchettiResult = null
-        try {
-          blocchettiResult = sqliteDb.exec('SELECT * FROM Blocchetti')
-        } catch {
-          console.warn('Blocchetti table not found in backup (Legacy backup?)')
-        }
-        if (blocchettiResult) {
+        if (haTabella('Blocchetti')) {
           await db.blocchetti.clear()
-          if (blocchettiResult.length > 0) {
-            const { columns, values } = blocchettiResult[0]
-            await db.blocchetti.bulkAdd(
-              values.map((row) => Object.fromEntries(columns.map((col, i) => [col, row[i]]))),
-            )
-          }
+          await db.blocchetti.bulkAdd(righe('Blocchetti'))
         }
 
         // --- IMPORT LOCAL CHANGES ---
-        try {
-          const historyResult = sqliteDb.exec('SELECT * FROM LocalChanges')
-          if (historyResult.length > 0) {
-            const columns = historyResult[0].columns
-            const values = historyResult[0].values
-
-            const historyObjects = values.map((row) => {
-              const obj = {}
-              columns.forEach((col, i) => {
-                obj[col] = row[i]
-              })
-              // Parse JSON new_data e old_data (old_data manca nei backup piu' vecchi)
-              for (const campo of ['new_data', 'old_data']) {
-                if (!obj[campo]) continue
-                try {
-                  obj[campo] = JSON.parse(obj[campo])
-                } catch {
-                  // Keep as string
-                }
-              }
-              return obj
-            })
-
-            await db.local_changes.bulkAdd(historyObjects)
-          }
-        } catch {
-          console.warn('LocalChanges table not found in backup (Legacy backup?)')
+        if (haTabella('LocalChanges')) {
+          await db.local_changes.bulkAdd(
+            righe('LocalChanges').map((r) => ({
+              ...r,
+              timestamp: oraRegistro(r.timestamp),
+              new_data: daJson(r.new_data),
+              old_data: daJson(r.old_data),
+            })),
+          )
         }
       },
     )
@@ -2298,6 +2329,14 @@ export async function normalizeDatabaseData() {
     console.log(
       `Pulizia Blocchetti Fantasma conclusa: eliminati ${deletedBlocchetti} falsi blocchetti generati dallo storico.`,
     )
+
+    if (recordsToFix.length + deletedBlocchetti > 0) {
+      await logLocalChange('correzione', 'blocchetti-ricevute', 'UPDATE', null, {
+        pagamenti: recordsToFix.length,
+        blocchetti: deletedBlocchetti,
+        id_pagamenti: recordsToFix.map((t) => t.id_tesseramento),
+      })
+    }
 
     return recordsToFix.length + deletedBlocchetti
   } catch (error) {

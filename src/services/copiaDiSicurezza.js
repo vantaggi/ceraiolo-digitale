@@ -1,5 +1,6 @@
 import { backupService } from './backupService'
 import { db, exportDatabaseToSqlite } from './db'
+import { giornoLocale } from '@/utils/data'
 
 /** Niente da copiare: nessun socio, pagamento, blocchetto o impostazione */
 async function archivioVuoto() {
@@ -35,7 +36,14 @@ export async function copiaPrimaDiCancellare() {
   if (await archivioVuoto()) return 'vuoto'
   let inCartella = false
   try {
-    inCartella = (await backupService.performBackup(true)) === true
+    // Con un nome suo, accanto alle cartelle dei giorni: nella copia di oggi il backup
+    // automatico la riscriveva con i dati importati subito dopo
+    const adesso = new Date()
+    const ora = [adesso.getHours(), adesso.getMinutes(), adesso.getSeconds()]
+      .map((n) => String(n).padStart(2, '0'))
+      .join('-')
+    const nome = `ceraiolo_prima_della_cancellazione_${giornoLocale(adesso)}_${ora}.sqlite`
+    inCartella = (await backupService.performBackup(true, nome)) === true
   } catch {
     // permesso negato o cartella sparita: si passa al file scaricato
   }
