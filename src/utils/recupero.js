@@ -6,9 +6,7 @@
  */
 import { movimentoAnno } from './iscrizione'
 import { isDeceduto } from './socio'
-
-const confrontaSoci = (a, b) =>
-  `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`, 'it', { sensitivity: 'base' })
+import { confrontaNomi } from './testo'
 
 /**
  * @param {Array<object>} soci
@@ -27,5 +25,5 @@ export function elencoRecupero(soci, tesseramenti, anno) {
   return soci
     .filter((s) => !isDeceduto(s) && movimentoAnno(s, anniDi(s.id), anno) === 'non-rinnovato')
     .map((s) => ({ ...s, tesseramenti: perSocio.get(s.id) || [] }))
-    .sort(confrontaSoci)
+    .sort(confrontaNomi)
 }

@@ -5,11 +5,9 @@
 import { isIscritto } from './iscrizione'
 import { valutaDirittoVoto } from './voto'
 import { isDeceduto } from './socio'
+import { confrontaNomi } from './testo'
 
 export const SENZA_MANICCHIA = 'Senza manicchia'
-
-const confrontaSoci = (a, b) =>
-  `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`, 'it', { sensitivity: 'base' })
 
 const contaStati = (righe) => ({
   si: righe.filter((r) => r.stato === 'si').length,
@@ -54,7 +52,7 @@ export function elencoAventiDiritto(soci, annoElezione, opzioni = {}) {
   const gruppi = [...perManicchia.entries()]
     .sort(([a], [b]) => a.localeCompare(b, 'it', { sensitivity: 'base' }))
     .map(([nome, righe]) => {
-      righe.sort((a, b) => confrontaSoci(a.socio, b.socio))
+      righe.sort((a, b) => confrontaNomi(a.socio, b.socio))
       return { manicchia: nome, righe, totali: contaStati(righe) }
     })
 

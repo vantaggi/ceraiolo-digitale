@@ -177,6 +177,7 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import PageHeader from '@/components/base/PageHeader.vue'
 import { leggiRecenti, leggiRicerca, salvaRicerca } from '@/utils/ricercaSoci'
+import { confrontaNomi } from '@/utils/testo'
 
 // Stato dell'applicazione
 const searchTerm = ref('')
@@ -333,11 +334,8 @@ const onSearch = () => {
   filters.searchTerm = searchTerm.value
 }
 
-const ordinaPerNome = (a, b) =>
-  `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`, 'it', { sensitivity: 'base' })
-
 const cerca = async () => {
-  searchResults.value = (await applyFiltersAndSearch(filters)).sort(ordinaPerNome)
+  searchResults.value = (await applyFiltersAndSearch(filters)).sort(confrontaNomi)
   await caricaAnniPagati()
 }
 
