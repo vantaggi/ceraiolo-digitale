@@ -13,6 +13,7 @@ const {
   getQuotePerAnno,
   saveQuotePerAnno,
   addBlocchetto,
+  addSocio,
   addTesseramento,
   renameGroup,
 } = await import('../db.js')
@@ -71,5 +72,16 @@ describe('Ultime modifiche della Home: le modifiche dalla scheda del socio', () 
       'Assegnato blocchetto 7',
       'Registrato pagamento 2026 di Prova Mario',
     ])
+  })
+
+  it('il pagamento di un socio eliminato non prende il nome di chi ha avuto il suo numero', async () => {
+    const id = await addSocio({ cognome: 'Sbagliato', nome: 'Ugo' })
+    await addTesseramento({ id_socio: id, anno: 2026, quota_pagata: 10 })
+    await deleteSocio(id)
+    expect(await addSocio({ cognome: 'Bianchi', nome: 'Ada' })).toBe(id)
+    await addTesseramento({ id_socio: id, anno: 2026, quota_pagata: 10 })
+    const righe = (await getRecentActivity(5)).map((m) => m.description)
+    expect(righe[0]).toBe('Registrato pagamento 2026 di Bianchi Ada')
+    expect(righe[3]).toBe('Registrato pagamento 2026')
   })
 })

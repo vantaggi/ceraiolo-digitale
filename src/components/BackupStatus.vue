@@ -71,6 +71,10 @@ const riattiva = async () => {
   riattivazioneInCorso.value = true
   try {
     if (await backupService.resume()) toast.success('Backup automatico riattivato')
+    else if (backupStore.isAuthorized)
+      toast.error(
+        `Backup non riuscito: controlla che la cartella ${backupStore.backupPath} ci sia (per esempio la chiavetta)`,
+      )
     else toast.error('Permesso sulla cartella di backup non concesso')
   } finally {
     riattivazioneInCorso.value = false

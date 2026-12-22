@@ -156,4 +156,18 @@ describe('backup e ripristino', () => {
     expect((await db.settings.get('defaultCity')).value).toBe('Gubbio')
     expect(await db.soci.count()).toBe(1)
   })
+
+  it('dopo un ripristino un pagamento cancellato tiene il nome del socio', async () => {
+    await db.local_changes.add({
+      table_name: 'tesseramenti',
+      change_type: 'DELETE',
+      timestamp: 1,
+      old_data: { id_socio: 1, anno: 2024 },
+    })
+    const prima = (await getRecentActivity(1))[0].description
+    expect(prima).toMatch(/^Cancellato pagamento 2024 di /)
+    const { blob } = await exportDatabaseToSqlite()
+    await importDatabaseFromSqlite(comeFile(blob))
+    expect((await getRecentActivity(1))[0].description).toBe(prima)
+  })
 })

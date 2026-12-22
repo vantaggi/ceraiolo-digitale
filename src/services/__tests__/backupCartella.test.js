@@ -136,4 +136,35 @@ describe('backup nella cartella', () => {
     await vi.advanceTimersByTimeAsync(5000)
     expect(finti.cartella.contenuto[oggi].contenuto['ceraiolo_backup.sqlite']).toBe('copia piena')
   })
+
+  it('scelta una cartella nuova, la prima copia si fa subito', async () => {
+    window.showDirectoryPicker = vi.fn(async () => finti.cartella)
+    await backupService.selectBackupDirectory()
+    expect(finti.cartella.contenuto[oggi]).toBeDefined()
+  })
+
+  it("chiusa l'app mentre scrive, la copia si rifa' alla riapertura", async () => {
+    backupService.notifyChange()
+    vi.clearAllTimers()
+    const buona = finti.cartella
+    finti.cartella = cartella()
+    finti.cartella.getDirectoryHandle = () => new Promise(() => {}) // non finisce mai
+    backupService.performBackup()
+    await vi.advanceTimersByTimeAsync(10)
+
+    finti.cartella = buona
+    await backupService.initialize()
+    expect(buona.contenuto[oggi]).toBeDefined()
+  })
+
+  it('una modifica fatta durante la copia resta da copiare', async () => {
+    backupService.notifyChange()
+    const lenta = finti.cartella.getDirectoryHandle.bind(finti.cartella)
+    finti.cartella.getDirectoryHandle = async (n) => {
+      backupService.notifyChange()
+      return lenta(n)
+    }
+    await backupService.performBackup()
+    expect(localStorage.getItem('backupDaFare')).not.toBeNull()
+  })
 })

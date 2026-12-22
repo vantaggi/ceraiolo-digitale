@@ -9,6 +9,8 @@ const DEBOUNCE_MS = 5000 // Wait 5 seconds after last change before backing up
 const CARTELLA_DEL_GIORNO = /^backup_\d{4}-\d{2}-\d{2}$/
 // Segno che resta se l'app si chiude prima che la copia sia scritta
 const DA_FARE = 'backupDaFare'
+// Un valore diverso a ogni modifica: chi scrive la copia vede se nel frattempo ne e' arrivata una
+const segnaDaFare = () => localStorage.setItem(DA_FARE, `${Date.now()}-${Math.random()}`)
 
 const scriviFile = async (cartella, nome, blob) => {
   const file = await cartella.getFileHandle(nome, { create: true })
@@ -54,6 +56,8 @@ export const backupService = {
       const handle = await window.showDirectoryPicker({ mode: 'readwrite' })
       if (handle) {
         await store.setDirectoryHandle(handle)
+        // La cartella nuova e' vuota: la prima copia si fa subito, non alla prossima modifica
+        if (store.autoBackupEnabled) await this.performBackup()
         return true
       }
     } catch (error) {
@@ -102,8 +106,7 @@ export const backupService = {
         return true
       }
 
-      // Tolto prima di leggere i dati: una modifica fatta durante la copia lo rimette
-      localStorage.removeItem(DA_FARE)
+      const daFare = localStorage.getItem(DA_FARE)
       const folderName = `backup_${giornoLocale()}`
       const percorso = nomeFile || `${folderName}/ceraiolo_backup.sqlite`
       try {
@@ -116,9 +119,12 @@ export const backupService = {
         await scriviFile(cartella, nomeFile || 'ceraiolo_backup.sqlite', exportResult.blob)
         store.updateLastBackup(new Date().toISOString())
 
+        // Il segno si toglie a copia scritta, e solo se intanto non c'e' stata un'altra modifica
+        if (!nomeFile && localStorage.getItem(DA_FARE) === daFare) localStorage.removeItem(DA_FARE)
+
         if (manual) toast.success(`Backup completato in: ${percorso}`)
       } catch (err) {
-        localStorage.setItem(DA_FARE, '1')
+        if (!localStorage.getItem(DA_FARE)) segnaDaFare()
         throw new Error(`Impossibile scrivere nella cartella di backup: ${err.message}`, {
           cause: err,
         })
@@ -184,7 +190,7 @@ export const backupService = {
   notifyChange() {
     const store = useBackupStore()
     if (!store.autoBackupEnabled) return
-    localStorage.setItem(DA_FARE, '1')
+    segnaDaFare()
     if (!store.isAuthorized) return
 
     if (backupDebounceTimer) clearTimeout(backupDebounceTimer)
