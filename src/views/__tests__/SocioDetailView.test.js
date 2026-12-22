@@ -283,7 +283,7 @@ describe('SocioDetailView: Anni precedenti', () => {
     expect(anni()).toEqual(['2026', '2025', '2024', '2010–2023'])
     const gruppo = wrapper.get('.pagamenti__gruppo')
     expect(gruppo.text()).toContain(
-      'Anni precedenti: 13 anni senza pagamento, 1 pagato: non sono arretrati',
+      'Anni precedenti: 13 anni senza pagamento, 1 pagato: non servono per rinnovare',
     )
     // Rossi solo gli arretrati veri
     expect(wrapper.findAll('.pagamenti .tono--errore')).toHaveLength(2)

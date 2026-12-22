@@ -36,14 +36,14 @@ describe('elencoAventiDiritto', () => {
     expect(totali).toEqual({ si: 2, regolarizza: 2, no: 0, quoteMancanti: 3 })
   })
 
-  it("con i non aventi diritto aggiunge i recenti, non i cancellati da anni", () => {
+  it('con i non aventi diritto aggiunge i recenti, non i cancellati da anni', () => {
     const { gruppi } = elencoAventiDiritto(SOCI, 2026, { includiNonAventi: true })
     const branca = gruppi.find((g) => g.manicchia === 'BRANCA')
     expect(branca.righe.map((r) => [r.socio.cognome, r.stato])).toEqual([
       ['Neri', 'no'],
       ['Verdi', 'si'],
     ])
-    expect(branca.righe[0].motivo).toMatch(/Nuovo iscritto/)
+    expect(branca.righe[0].motivo).toMatch(/^Iscritto nel 2026/)
     expect(branca.totali).toMatchObject({ si: 1, no: 1 })
   })
 

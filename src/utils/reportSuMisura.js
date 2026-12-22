@@ -11,7 +11,7 @@ import { confrontaNomi } from './testo'
 import { calculatePaymentStatus, descriviArretrati, isMinorenne, statoAnno } from './payment'
 import { inRegolaNellAnno, iscrittoTraAnni } from './iscrizione'
 import { senzaDeceduti } from './socio'
-import { valutaDirittoVoto } from './voto'
+import { TESTI_DIRITTO_VOTO, valutaDirittoVoto } from './voto'
 import { SENZA_MANICCHIA } from './aventiDiritto'
 import { dataItaliana } from './data'
 
@@ -26,13 +26,13 @@ export const COLONNE = {
   gruppo: { label: 'Manicchia', pdf: 35 },
   dataNascita: { label: 'Nascita', pdf: 22 },
   eta: { label: 'Età', pdf: 25 },
-  dirittoVoto: { label: 'Diritto di voto', pdf: 30, align: 'center' },
-  motivoEsclusione: { label: 'Motivo', pdf: 45 },
-  arretrati: { label: 'Arretrati', pdf: 30 },
+  dirittoVoto: { label: 'Può votare?', pdf: 30, align: 'center' },
+  motivoEsclusione: { label: 'Perché', pdf: 55 },
+  arretrati: { label: 'Da pagare per rinnovare', pdf: 46 },
   firma: { label: 'Firma', pdf: 40 },
 }
 
-export const ETICHETTE_VOTO = { si: 'Sì', regolarizza: 'Regolarizza', no: 'No' }
+export const ETICHETTE_VOTO = TESTI_DIRITTO_VOTO
 
 const FILTRO_VOTO = {
   all: null,
@@ -43,9 +43,9 @@ const FILTRO_VOTO = {
 }
 
 export const TESTI_VOTO = {
-  aventi_diritto: 'aventi diritto al voto (Sì e Regolarizza)',
+  aventi_diritto: 'aventi diritto al voto (Sì e Solo se paga)',
   solo_si: 'con pieno diritto al voto (Sì)',
-  solo_regolarizza: 'da regolarizzare per votare',
+  solo_regolarizza: 'possono votare solo se pagano',
   esclusi: 'senza diritto al voto (No)',
 }
 
@@ -190,8 +190,7 @@ export function filtraSoci(soci, stato) {
     let c = 0
     if (sort.by === 'gruppo') c = confronta(manicchia(a.socio), manicchia(b.socio))
     else if (sort.by === 'anno_nascita') c = annoNascita(a) - annoNascita(b)
-    if (c === 0)
-      c = confrontaNomi(a.socio, b.socio)
+    if (c === 0) c = confrontaNomi(a.socio, b.socio)
     return sort.descending ? -c : c
   })
   return righe
@@ -235,7 +234,7 @@ export function valoreCella(riga, colonna) {
     case 'dirittoVoto':
       return { testo: ETICHETTE_VOTO[riga.voto.stato], stato: riga.voto.stato }
     case 'motivoEsclusione':
-      return { testo: riga.voto.motivo || '-' }
+      return { testo: riga.voto.motivo || '' }
     case 'arretrati':
       return { testo: descriviArretrati(riga.pagamento) }
     case 'firma':
@@ -348,7 +347,7 @@ export function statoDaModello(id, anno, opzioni = {}) {
     case 'aventi-diritto':
       f.electionEligibility = 'aventi_diritto'
       f.groups = unaManicchia
-      s.display.baseColumns = ['cognomeNome', 'gruppo', 'dirittoVoto', 'arretrati', 'firma']
+      s.display.baseColumns = ['cognomeNome', 'gruppo', 'dirittoVoto', 'motivoEsclusione', 'firma']
       s.sort.by = 'gruppo'
       break
     case 'manicchia':

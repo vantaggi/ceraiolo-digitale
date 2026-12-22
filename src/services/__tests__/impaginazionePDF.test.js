@@ -190,7 +190,7 @@ describe('report su misura: contenuto del PDF', () => {
     const colonne = colonneReport(stato)
     const { headers, rows } = tabellaReport(filtraSoci(soci, stato), colonne)
     expect(headers.map((h) => h.text)).toEqual(colonne.map((c) => c.label))
-    expect(headers.map((h) => h.text)).toEqual(['Diritto di voto', 'Socio', '2026', 'Firma'])
+    expect(headers.map((h) => h.text)).toEqual(['Può votare?', 'Socio', '2026', 'Firma'])
     expect(headers[2].orientation).toBe('vertical')
     expect(rows).toEqual([
       [

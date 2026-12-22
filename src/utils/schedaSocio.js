@@ -115,5 +115,5 @@ export function testoAnniPrecedenti({ pagati, esenti, nonPagati }) {
   if (pagati > 0) parti.push(conta(pagati, 'pagato', 'pagati'))
   if (esenti > 0) parti.push(conta(esenti, 'esente', 'esenti'))
   const testo = parti.join(', ')
-  return nonPagati > 0 ? `${testo}: non sono arretrati` : testo
+  return nonPagati > 0 ? `${testo}: non servono per rinnovare` : testo
 }

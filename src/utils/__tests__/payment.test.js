@@ -94,8 +94,8 @@ describe('calculatePaymentStatus', () => {
 
   it('descriviArretrati scrive cosa mostrare nei PDF', () => {
     expect(descriviArretrati({ arretrati: [2025, 2026], daReiscrivere: false })).toBe('2025, 2026')
-    expect(descriviArretrati({ arretrati: [], daReiscrivere: false })).toBe('-')
-    expect(descriviArretrati({ arretrati: [], daReiscrivere: true })).toBe('Da reiscrivere')
+    expect(descriviArretrati({ arretrati: [], daReiscrivere: false })).toBe('Niente')
+    expect(descriviArretrati({ arretrati: [], daReiscrivere: true })).toBe('Deve reiscriversi')
   })
 
   it('senza prima iscrizione parte dal primo anno pagato', () => {

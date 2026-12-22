@@ -67,16 +67,16 @@
           </dd>
         </div>
         <div v-if="!deceduto" class="riepilogo__voce">
-          <dt>Arretrati</dt>
+          <dt>Da pagare per rinnovare</dt>
           <dd :class="`tono--${tonoArretrati}`">
             <template v-if="riepilogo.pagamento.daReiscrivere">
-              <AppIcon name="errore" /> Da reiscrivere: fermo da più di
+              <AppIcon name="errore" /> Deve reiscriversi: non paga da più di
               {{ MAX_ANNI_ARRETRATI }} anni
             </template>
             <template v-else-if="riepilogo.pagamento.arretrati.length > 0">
               {{ riepilogo.pagamento.arretrati.join(', ') }}
             </template>
-            <template v-else>Nessuno</template>
+            <template v-else>Niente</template>
           </dd>
         </div>
         <div v-if="!deceduto" class="riepilogo__voce">
@@ -86,7 +86,7 @@
               v-if="ICONE_TONO[TONI_VOTO[riepilogo.voto.stato]]"
               :name="ICONE_TONO[TONI_VOTO[riepilogo.voto.stato]]"
             />
-            {{ TESTI_VOTO[riepilogo.voto.stato] }}
+            {{ TESTI_DIRITTO_VOTO[riepilogo.voto.stato] }}
           </dd>
           <dd v-if="riepilogo.voto.motivo" class="riepilogo__motivo">
             {{ riepilogo.voto.motivo }}
@@ -306,7 +306,13 @@
 
 <script setup>
 import { ref, computed, nextTick, onMounted, watch, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter, RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+import {
+  useRoute,
+  useRouter,
+  RouterLink,
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+} from 'vue-router'
 import { useToast } from 'vue-toastification'
 import { askConfirm, dialogState } from '@/composables/useDialog'
 import {
@@ -332,6 +338,7 @@ import { isMinorenne, MAX_ANNI_ARRETRATI, TESTI_STATO_ANNO } from '@/utils/payme
 import { annoIscrizione } from '@/utils/iscrizione'
 import { euro } from '@/utils/registrazione'
 import { datiDaSalvare, isDeceduto } from '@/utils/socio'
+import { TESTI_DIRITTO_VOTO } from '@/utils/voto'
 import { SENZA_MANICCHIA } from '@/utils/aventiDiritto'
 import { giornoLocale } from '@/utils/data'
 import BaseButton from '@/components/base/BaseButton.vue'
@@ -361,7 +368,6 @@ const nextSocioId = ref(null)
 
 // Stato -> tono (colore e icona). Lo stato si legge sempre anche a parole.
 const TONI_QUOTA = { V: 'ok', X: 'errore', O: 'neutro', '-': 'neutro' }
-const TESTI_VOTO = { si: 'Sì', regolarizza: 'Dopo gli arretrati', no: 'No' }
 const TONI_VOTO = { si: 'ok', regolarizza: 'attenzione', no: 'neutro' }
 const ICONE_TONO = { ok: 'ok', errore: 'errore', attenzione: 'attenzione' }
 
@@ -426,7 +432,11 @@ const primaIscrizioneDisplay = computed(() => {
 })
 /** L'anno che resta svuotando quello dichiarato nella modifica: il primo pagamento. */
 const primaIscrizioneSenzaAnno = computed(
-  () => annoIscrizione({}, tesseramenti.value.map((t) => Number(t.anno))) ?? annoCorrente,
+  () =>
+    annoIscrizione(
+      {},
+      tesseramenti.value.map((t) => Number(t.anno)),
+    ) ?? annoCorrente,
 )
 
 const righeAnagrafica = computed(() => {

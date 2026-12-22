@@ -44,7 +44,7 @@ describe('getQuotaAuditList', () => {
   it('segnala chi ha pagato meno della quota dei nuovi da nuovo o da rientro', async () => {
     const anomalie = await getQuotaAuditList(2026)
     expect(anomalie.map((a) => [a.socio.cognome, a.expectedQuota, a.reason])).toEqual([
-      ['Alfa', 25, 'Nuovo Iscritto (primo pagamento registrato)'],
+      ['Alfa', 25, 'Nuovo iscritto: primo pagamento registrato'],
       ['Beta', 25, 'Rientro (nessun pagamento registrato e maggiorenne nel 2025)'],
     ])
   })

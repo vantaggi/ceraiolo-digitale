@@ -18,6 +18,9 @@ import { annoIscrizione, isIscritto, isNuovo } from './iscrizione'
 
 export { annoIscrizione }
 
+/** Parole del diritto di voto, le stesse nella scheda e nei PDF (docs/GLOSSARIO.md). */
+export const TESTI_DIRITTO_VOTO = { si: 'Sì', regolarizza: 'Solo se paga', no: 'No' }
+
 /**
  * Valuta il diritto di voto di un socio per le elezioni di un anno.
  * @param {object} socio - con data_nascita e data_prima_iscrizione
@@ -32,13 +35,14 @@ export function valutaDirittoVoto(socio, anniPagati, annoElezione) {
     return no('Data di nascita mancante')
   }
   if (isExemptFromPayment(socio, annoElezione)) {
-    return no("Minorenne nell'anno delle elezioni")
+    return no(`Minorenne nel ${annoElezione}`)
   }
 
+  const primoAnno = (come) => `${come} nel ${annoElezione}: il primo anno non si vota`
   const iscrizione = annoIscrizione(socio, anniPagati)
   if (iscrizione === null) return no('Nessun pagamento registrato')
   if (iscrizione > annoElezione) return no(`Iscritto dopo le elezioni (${iscrizione})`)
-  if (iscrizione === annoElezione) return no(`Nuovo iscritto nell'anno ${annoElezione}`)
+  if (iscrizione === annoElezione) return no(primoAnno('Iscritto'))
 
   const inRegola = (anno) => isIscritto(socio, anniPagati, anno)
 
@@ -70,18 +74,19 @@ export function valutaDirittoVoto(socio, anniPagati, annoElezione) {
   // Reiscritto dopo la cancellazione: l'anno della reiscrizione conta come primo anno
   if (anniDovutiDa === annoElezione) {
     return isNuovo(socio, anniPagati, annoElezione)
-      ? no(`Nuovo iscritto nell'anno ${annoElezione}`)
-      : no(`Socio reiscritto nell'anno ${annoElezione}`)
+      ? no(primoAnno('Iscritto'))
+      : no(primoAnno('Reiscritto'))
   }
 
   const quoteMancanti = []
   for (let anno = anniDovutiDa; anno <= annoElezione; anno++) {
     if (!inRegola(anno)) quoteMancanti.push(anno)
   }
-  if (quoteMancanti.length === 0) return { stato: 'si', motivo: '', quoteMancanti }
+  if (quoteMancanti.length === 0)
+    return { stato: 'si', motivo: 'Per votare non deve pagare niente', quoteMancanti }
   return {
     stato: 'regolarizza',
-    motivo: `Mancano quote: ${quoteMancanti.join(', ')}`,
+    motivo: `Per votare deve pagare: ${quoteMancanti.join(', ')}`,
     quoteMancanti,
   }
 }

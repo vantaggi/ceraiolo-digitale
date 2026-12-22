@@ -11,12 +11,14 @@ import {
   calculateAgeInYear,
   calculatePaymentStatus,
   descriviArretrati,
+  TESTI_STATO_ANNO,
   isMinorenne,
   statoAnno,
 } from '@/utils/payment'
 import { annoIscrizione, isNuovo } from '@/utils/iscrizione'
 import { dataItaliana, giornoLocale } from '@/utils/data'
 import { isDeceduto } from '@/utils/socio'
+import { TESTI_DIRITTO_VOTO } from '@/utils/voto'
 import { confrontaNomi, nomeCompleto } from '@/utils/testo'
 import { VOCI_CONTROLLO } from '@/utils/controlliDati'
 import logoUrl from '@/assets/logo_santantoniari.jpg'
@@ -68,8 +70,7 @@ export function createPDFDocument(orientation = 'landscape', format = 'a4') {
 
 // Helvetica ha le lettere dell'Europa occidentale (Windows-1252): le altre (ř, Ș) uscivano
 // come segni a caso. Come sulle tessere, diventano la lettera semplice.
-const siScrive = (carattere) =>
-  /[ -~\u00a0-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/.test(carattere)
+const siScrive = (carattere) => /[ -~\u00a0-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/.test(carattere)
 
 /** Testo per i PDF a tabella; gli a capo scritti nel dato restano. */
 const perPDF = (testo) =>
@@ -199,6 +200,13 @@ export function createPDFTable(doc, headers, rows, startY, rowHeight = 7) {
       if (textW + 4 > headerRowHeight) headerRowHeight = textW + 4
     }
   })
+  // Un'intestazione piu' larga della sua colonna va a capo, non finisce sopra quella accanto
+  const intestazioni = headers.map((h, i) => {
+    if (h.orientation === 'vertical' || doc.getTextWidth(h.text) <= larghezze[i] - 3) return h.text
+    const righe = doc.splitTextToSize(h.text, larghezze[i] - 3)
+    headerRowHeight = Math.max(headerRowHeight, righe.length * INTERLINEA + 3)
+    return righe
+  })
 
   const drawHeader = () => {
     doc.setFillColor(183, 28, 28) // Rosso scuro
@@ -215,9 +223,9 @@ export function createPDFTable(doc, headers, rows, startY, rowHeight = 7) {
         const x = colPositions[index] + larghezze[index] / 2 + 1.2
         doc.text(header.text, x, currentY + headerRowHeight - 2, { angle: 90 })
       } else {
-        doc.text(header.text, xTesto(index), currentY + headerRowHeight / 2 + 1.2, {
-          align: allineamento[index],
-        })
+        const righe = [].concat(intestazioni[index]).length
+        const y = currentY + (headerRowHeight - (righe - 1) * INTERLINEA) / 2 + 1.2
+        doc.text(intestazioni[index], xTesto(index), y, { align: allineamento[index] })
       }
     })
     currentY += headerRowHeight
@@ -348,6 +356,33 @@ function sanitizeFilename(filename) {
     .substring(0, 255) // Limit length
 }
 
+/** Colonne della Lista rinnovi e del PDF della pagina Soci. */
+const colonneRinnovo = (anno) => [
+  { text: 'Cognome e nome', width: 60 },
+  { text: 'Manicchia', width: 30 },
+  { text: 'Da pagare per rinnovare', width: 55 },
+  { text: `Pagato ${anno}`, width: 35 },
+]
+
+/**
+ * Riga di quelle due liste. L'ultima casella e' vuota solo per chi deve ancora pagare, da
+ * segnare a mano; per gli altri dice gia' com'e' (Cioti, 22 dicembre 2026). Chi quell'anno
+ * non era ancora iscritto e non deve niente ha "Non iscritto".
+ */
+export const rigaRinnovo = (socio, anno) => {
+  const anniPagati = (socio.tesseramenti || []).map((t) => Number(t.anno))
+  const pagamento = calculatePaymentStatus(socio, anniPagati, anno)
+  const stato = statoAnno(socio, anniPagati, anno)
+  const devePagare = pagamento.daReiscrivere || pagamento.arretrati.length > 0
+  const casella = stato === 'V' ? 'Già pagato' : devePagare ? '' : TESTI_STATO_ANNO[stato]
+  return [
+    nomeCompleto(socio),
+    socio.gruppo_appartenenza || '-',
+    descriviArretrati(pagamento),
+    { text: casella },
+  ]
+}
+
 /**
  * Generates a PDF with a table of members from the provided search results
  * @param {Array} sociList - Array of member objects from search results
@@ -384,29 +419,10 @@ export async function generateSociPDF(sociList, renewalYear) {
     )
 
     // Prepara i dati per la tabella
-    const tableData = sociList
-      .sort(confrontaNomi)
-      .map((socio) => {
-        // Calcola gli arretrati
-        const anniPagati = socio.tesseramenti ? socio.tesseramenti.map((t) => t.anno) : []
-        // Calcola lo stato pagamenti usando la utility condivisa (con logica condono)
-        const status = calculatePaymentStatus(socio, anniPagati, renewalYear)
-
-        return [
-          nomeCompleto(socio),
-          socio.gruppo_appartenenza || '-',
-          descriviArretrati(status),
-          '', // Colonna vuota per scrivere a mano
-        ]
-      })
+    const tableData = sociList.sort(confrontaNomi).map((socio) => rigaRinnovo(socio, renewalYear))
 
     // Configurazione tabella
-    const headers = [
-      { text: 'Cognome e Nome', width: 60 },
-      { text: 'Manicchia', width: 30 },
-      { text: 'Arretrati', width: 60 },
-      { text: `Pagato ${renewalYear}`, width: 30 },
-    ]
+    const headers = colonneRinnovo(renewalYear)
 
     // Crea tabella
     createPDFTable(doc, headers, tableData, headerY + 10)
@@ -487,32 +503,19 @@ export async function generateRenewalListPDF(soci, renewalYear) {
   }
 
   // Header
-  const headerY = addPDFHeader(doc, 'Lista Rinnovi Annuali', `Anno ${renewalYear}`, '', logoData)
+  const headerY = addPDFHeader(
+    doc,
+    `Lista rinnovi ${renewalYear}`,
+    'La casella vuota a destra si segna quando il socio paga',
+    '',
+    logoData,
+  )
 
   // Prepara i dati per la tabella
-  const tableData = soci
-    .sort(confrontaNomi)
-    .map((socio) => {
-      // Calcola gli arretrati
-      const anniPagati = socio.tesseramenti.map((t) => t.anno)
-      // Calcola lo stato pagamenti usando la utility condivisa (con logica condono)
-      const status = calculatePaymentStatus(socio, anniPagati, renewalYear)
-
-      return [
-        nomeCompleto(socio),
-        socio.gruppo_appartenenza || '-',
-        descriviArretrati(status),
-        '', // Colonna vuota per scrivere a mano
-      ]
-    })
+  const tableData = soci.sort(confrontaNomi).map((socio) => rigaRinnovo(socio, renewalYear))
 
   // Configurazione tabella
-  const headers = [
-    { text: 'Cognome e Nome', width: 60 },
-    { text: 'Manicchia', width: 30 },
-    { text: 'Arretrati', width: 60 },
-    { text: `Pagato ${renewalYear}`, width: 30 },
-  ]
+  const headers = colonneRinnovo(renewalYear)
 
   // Crea tabella
   createPDFTable(doc, headers, tableData, headerY + 10)
@@ -550,8 +553,8 @@ export function addStatusLegend(doc, startY) {
   let currentX = MARGINE
   doc.setFontSize(8)
   doc.setTextColor(100, 100, 100)
-  doc.text('Legenda Anni: ', currentX, startY)
-  currentX += doc.getTextWidth('Legenda Anni: ') + 2
+  doc.text('Le lettere sotto gli anni: ', currentX, startY)
+  currentX += doc.getTextWidth('Le lettere sotto gli anni: ') + 2
 
   doc.setTextColor(0, 150, 0)
   doc.text('V', currentX, startY)
@@ -564,15 +567,15 @@ export function addStatusLegend(doc, startY) {
   doc.text('X', currentX, startY)
   currentX += doc.getTextWidth('X') + 1
   doc.setTextColor(100, 100, 100)
-  doc.text('= Non Pagato    ', currentX, startY)
-  currentX += doc.getTextWidth('= Non Pagato    ')
+  doc.text('= Non pagato    ', currentX, startY)
+  currentX += doc.getTextWidth('= Non pagato    ')
 
   doc.setTextColor(217, 119, 6)
   doc.text('O', currentX, startY)
   currentX += doc.getTextWidth('O') + 1
   doc.setTextColor(100, 100, 100)
-  doc.text('= Minorenne (Esente)    ', currentX, startY)
-  currentX += doc.getTextWidth('= Minorenne (Esente)    ')
+  doc.text('= Minorenne, non paga    ', currentX, startY)
+  currentX += doc.getTextWidth('= Minorenne, non paga    ')
 
   doc.setTextColor(0, 100, 200)
   doc.text('-', currentX, startY)
@@ -584,19 +587,13 @@ export function addStatusLegend(doc, startY) {
   return startY + 8
 }
 
-/**
- * Colori (RGB) e testi del diritto di voto nei PDF
- */
-const DIRITTO_VOTO_PDF = {
-  si: { text: 'Sì', color: [0, 150, 0] },
-  regolarizza: { text: 'Regolarizza', color: [217, 119, 6] },
-  no: { text: 'No', color: [200, 50, 50] },
-}
+/** Colori (RGB) del diritto di voto nei PDF; le parole stanno in utils/voto.js */
+const COLORI_DIRITTO_VOTO = { si: [0, 150, 0], regolarizza: [217, 119, 6], no: [200, 50, 50] }
 
 const descriviTotali = (t) => {
-  const parti = [`Sì: ${t.si}`, `Regolarizza: ${t.regolarizza}`]
-  if (t.no > 0) parti.push(`No: ${t.no}`)
-  if (t.quoteMancanti > 0) parti.push(`Quote da recuperare: ${t.quoteMancanti}`)
+  const parti = [`Possono votare: ${t.si}`, `Solo se pagano: ${t.regolarizza}`]
+  if (t.no > 0) parti.push(`Non possono votare: ${t.no}`)
+  if (t.quoteMancanti > 0) parti.push(`Quote da pagare: ${t.quoteMancanti}`)
   return parti.join(' · ')
 }
 
@@ -626,19 +623,18 @@ export async function generateAventiDirittoPDF(elenco, annoElezione, opzioni = {
     ...(conManicchia ? [{ text: 'Manicchia', width: 45 }] : []),
     { text: 'Nascita', width: 22 },
     ...anni.map((a) => ({ text: String(a), width: 8, orientation: 'vertical' })),
-    { text: 'Diritto', width: 25, align: 'center' },
-    { text: 'Da pagare / motivo', width: conManicchia ? 55 : 80 },
+    { text: 'Può votare?', width: 28, align: 'center' },
+    { text: 'Perché', width: conManicchia ? 62 : 85 },
   ]
 
   const riga = (r, conManicchia) => {
-    const voto = DIRITTO_VOTO_PDF[r.stato]
     return [
       nomeCompleto(r.socio),
       ...(conManicchia ? [r.socio.gruppo_appartenenza || '-'] : []),
       formatDate(r.socio.data_nascita),
       ...anni.map((a) => cellaStatoAnno(r.socio, r.anniPagati, a)),
-      { text: voto.text, color: voto.color },
-      r.stato === 'regolarizza' ? r.quoteMancanti.join(', ') : r.motivo || '',
+      { text: TESTI_DIRITTO_VOTO[r.stato], color: COLORI_DIRITTO_VOTO[r.stato] },
+      r.motivo || '',
     ]
   }
 
@@ -651,7 +647,12 @@ export async function generateAventiDirittoPDF(elenco, annoElezione, opzioni = {
     elenco.gruppi.forEach((gruppo, i) => {
       if (i > 0) doc.addPage()
       const y = intestazione(`Manicchia: ${gruppo.manicchia}`, gruppo.totali)
-      createPDFTable(doc, colonne(false), gruppo.righe.map((r) => riga(r, false)), y)
+      createPDFTable(
+        doc,
+        colonne(false),
+        gruppo.righe.map((r) => riga(r, false)),
+        y,
+      )
     })
   } else {
     const sottotitolo =
@@ -663,7 +664,8 @@ export async function generateAventiDirittoPDF(elenco, annoElezione, opzioni = {
   }
 
   addPDFFooter(doc)
-  const quale = elenco.gruppi.length === 1 ? elenco.gruppi[0].manicchia : perManicchia ? 'per_manicchia' : ''
+  const quale =
+    elenco.gruppi.length === 1 ? elenco.gruppi[0].manicchia : perManicchia ? 'per_manicchia' : ''
   doc.save(generatePDFFilename('aventi_diritto', { annoElezione, quale }))
 }
 
@@ -690,8 +692,8 @@ export async function generateActiveMembersPDF(soci, targetYear) {
   // Header
   let headerY = addPDFHeader(
     doc,
-    `Soci Attivi (Ultimi 5 Anni)`,
-    `Periodo: ${startYear} - ${targetYear} (in regola almeno un anno: pagato o esente)`,
+    'Soci attivi negli ultimi 5 anni',
+    `In regola almeno un anno dal ${startYear} al ${targetYear}`,
     `Totale soci attivi: ${soci.length}`,
     logoData,
   )
@@ -707,7 +709,14 @@ export async function generateActiveMembersPDF(soci, targetYear) {
     const history = socio.paymentHistory || {}
 
     // Anni pagati: dal tesseramento o dallo storico calcolato da db.js
-    const anniPagati = [...new Set([...paidYears, ...Object.keys(history).filter((y) => history[y]).map(Number)])]
+    const anniPagati = [
+      ...new Set([
+        ...paidYears,
+        ...Object.keys(history)
+          .filter((y) => history[y])
+          .map(Number),
+      ]),
+    ]
     const getStatus = (year) => cellaStatoAnno(socio, anniPagati, year)
 
     return [
@@ -725,7 +734,7 @@ export async function generateActiveMembersPDF(soci, targetYear) {
 
   // Configurazione tabella
   const headers = [
-    { text: 'Cognome', width: 85 },
+    { text: 'Cognome e nome', width: 85 },
     { text: 'Manicchia', width: 37 },
     { text: 'Nascita', width: 20 },
     { text: String(targetYear - 5), width: 6, orientation: 'vertical' },
@@ -777,12 +786,7 @@ export async function generateSingleCardPDF(socio, renewalYear) {
  *   sono nell'ordine per il taglio a pila (ordinePerTaglioAPila); 0 = ordine semplice
  * @returns {Promise<Array>} Array with single PDF result containing filename and blob
  */
-export async function generateAllCardsPDF(
-  soci,
-  renewalYear,
-  onProgress = () => {},
-  perFoglio = 0,
-) {
+export async function generateAllCardsPDF(soci, renewalYear, onProgress = () => {}, perFoglio = 0) {
   const modello = await caricaModelloTessera()
   const sociOrdinati = [...soci].sort(confrontaNomi)
   const pagine = ordinePerTaglioAPila(sociOrdinati, perFoglio)
@@ -838,16 +842,16 @@ export async function generateNewMembersPDF(newMembers, year, ageCategory = 'tut
     // Header
     const ageCategoryText =
       {
-        tutti: 'Tutti',
+        tutti: 'Tutte le età',
         maggiorenni: 'Maggiorenni',
         minorenni: 'Minorenni',
-      }[ageCategory] || 'Tutti'
+      }[ageCategory] || 'Tutte le età'
 
     const headerY = addPDFHeader(
       doc,
-      `Nuovi Soci ${year} - ${ageCategoryText}`,
-      `Elenco dei nuovi iscritti per l'anno ${year}`,
-      `Totale nuovi soci: ${newMembers.length}`,
+      `Nuovi iscritti ${year}`,
+      ageCategoryText,
+      `Totale nuovi iscritti: ${newMembers.length}`,
       logoData,
     )
 
@@ -863,10 +867,10 @@ export async function generateNewMembersPDF(newMembers, year, ageCategory = 'tut
 
     // Configurazione tabella
     const headers = [
-      { text: 'Cognome e Nome', width: 70 },
-      { text: 'Data Nascita', width: 40 },
+      { text: 'Cognome e nome', width: 70 },
+      { text: 'Nascita', width: 40 },
       { text: 'Manicchia', width: 40 },
-      { text: 'Anno', width: 30 },
+      { text: 'Iscritto dal', width: 30 },
     ]
 
     // Crea tabella
@@ -920,15 +924,15 @@ export async function generateCompletePaymentListPDF(payments, ageCategory = 'tu
     // Header
     const ageCategoryText =
       {
-        tutti: 'Tutti',
+        tutti: 'Tutte le età',
         maggiorenni: 'Maggiorenni',
         minorenni: 'Minorenni',
-      }[ageCategory] || 'Tutti'
+      }[ageCategory] || 'Tutte le età'
 
     const headerY = addPDFHeader(
       doc,
-      `Lista Completa Pagamenti - ${ageCategoryText}`,
-      'Tutti i pagamenti registrati',
+      'Pagamenti registrati',
+      ageCategoryText,
       `Totale pagamenti: ${payments.length}`,
       logoData,
     )
@@ -946,11 +950,11 @@ export async function generateCompletePaymentListPDF(payments, ageCategory = 'tu
     // Configurazione tabella (compattata per portrait)
     const headers = [
       { text: 'Socio', width: 60 },
-      { text: 'Anno', width: 20 },
-      { text: 'Data', width: 25 },
+      { text: 'Anno', width: 16 },
+      { text: 'Pagato il', width: 25 },
       { text: 'Quota', width: 20 },
-      { text: 'Ric.', width: 15 },
-      { text: 'Bloc.', width: 15 },
+      { text: 'Ricevuta', width: 20 },
+      { text: 'Blocchetto', width: 22 },
     ]
 
     // Crea tabella
@@ -979,6 +983,12 @@ export async function generateCompletePaymentListPDF(payments, ageCategory = 'tu
   }
 }
 
+/** Quota di un anno in parole, per una riga di getMembersByGroup. */
+export const cellaQuota = (member, anno) => {
+  const stato = statoAnno(member, (member.anni_pagati || []).map(Number), anno)
+  return { text: TESTI_STATO_ANNO[stato], color: COLORI_STATO_ANNO[stato] }
+}
+
 /**
  * Generates a PDF with members by group
  * @param {Array} members - Array of members by group
@@ -1000,6 +1010,7 @@ export async function generateMembersByGroupPDF(
       throw new Error('Nessun socio da esportare')
     }
 
+    const annoDiOggi = new Date().getFullYear()
     // Crea documento PDF
     const doc = createPDFDocument()
 
@@ -1011,39 +1022,32 @@ export async function generateMembersByGroupPDF(
     }
 
     // Header
-    const groupText = gruppo && gruppo !== 'Tutti' ? gruppo : 'Tutti i Gruppi'
+    const groupText = gruppo && gruppo !== 'Tutti' ? gruppo : 'tutte'
     const ageText =
       {
-        tutti: 'Tutti',
+        tutti: 'Tutte le età',
         maggiorenni: 'Maggiorenni',
         minorenni: 'Minorenni',
-      }[ageCategory] || 'Tutti'
+      }[ageCategory] || 'Tutte le età'
     const statusText =
       {
-        tutti: 'Tutti',
-        in_regola: 'In Regola',
-        non_in_regola: 'Non in Regola',
-      }[paymentStatus] || 'Tutti'
+        tutti: 'Pagato o no',
+        in_regola: 'Solo chi è in regola',
+        non_in_regola: 'Solo chi non è in regola',
+      }[paymentStatus] || 'Pagato o no'
 
-    const yearText = year ? ` - Anno ${year}` : ''
+    const yearText = year ? ` - ${year}` : ''
     const headerY = addPDFHeader(
       doc,
-      `Soci per Manicchia: ${groupText}${yearText}`,
-      `${ageText} - Stato Pagamento: ${statusText}`,
+      `Soci per manicchia: ${groupText}${yearText}`,
+      `${ageText} · ${statusText}`,
       `Totale soci: ${members.length}`,
       logoData,
     )
 
     // Prepara i dati per la tabella
     const tableData = members.map((member) => {
-      // Determine status cell
-      // null: quell'anno non era ancora iscritto
-      const statusCell =
-        member.in_regola === null
-          ? '-'
-          : member.in_regola
-            ? { text: 'V', color: [0, 150, 0] } // Green
-            : { text: 'X', color: [200, 50, 50] } // Red
+      const statusCell = cellaQuota(member, year || annoDiOggi)
 
       return [
         nomeCompleto(member),
@@ -1059,9 +1063,9 @@ export async function generateMembersByGroupPDF(
     const headers = [
       { text: 'Socio', width: 55 },
       { text: 'Manicchia', width: 30 },
-      { text: 'Data Nascita', width: 22 },
-      { text: 'Ultimi Pagamenti', width: 50 },
-      { text: 'Stato', width: 20 },
+      { text: 'Nascita', width: 22 },
+      { text: 'Ultimi anni pagati', width: 44 },
+      { text: `Quota ${year || annoDiOggi}`, width: 25 },
     ]
 
     // Crea tabella
@@ -1126,9 +1130,9 @@ export async function generateGroupCountsPDF(countsData, year) {
     // Header
     const headerY = addPDFHeader(
       doc,
-      `Riepilogo Iscritti per Manicchia`,
+      'Quanti iscritti ha ogni manicchia',
       `Anno ${year}`,
-      `Totale complessivo: ${totalMembers}`,
+      `Totale iscritti: ${totalMembers}`,
       logoData,
     )
 
@@ -1176,11 +1180,11 @@ export async function generateGroupCountsPDF(countsData, year) {
 
     const headers = [
       { text: 'Manicchia', width: 50 },
-      { text: 'N.', width: 10 },
+      { text: 'Iscritti', width: 16 },
       { text: 'Manicchia', width: 50 },
-      { text: 'N.', width: 10 },
+      { text: 'Iscritti', width: 16 },
       { text: 'Manicchia', width: 50 },
-      { text: 'N.', width: 10 },
+      { text: 'Iscritti', width: 16 },
     ]
 
     // Crea tabella compatta
@@ -1338,8 +1342,8 @@ export async function generateChurnPDF(soci, year) {
     // Header
     const headerY = addPDFHeader(
       doc,
-      'Lista Soci Da Recuperare',
-      `Non rinnovati nel ${year} (Attivi nel ${year - 1})`,
+      `Soci che non hanno rinnovato il ${year}`,
+      `Erano iscritti nel ${year - 1}`,
       `Totale da contattare: ${soci.length}`,
       logoData,
     )
@@ -1363,10 +1367,10 @@ export async function generateChurnPDF(soci, year) {
 
     // Configurazione tabella (compatta per portrait)
     const headers = [
-      { text: 'Cognome e Nome', width: 60 },
+      { text: 'Cognome e nome', width: 60 },
       { text: 'Manicchia', width: 35 },
-      { text: 'Ultimo Pag.', width: 25 },
-      { text: 'Recapito (Note)', width: 40 },
+      { text: 'Ultimo anno pagato', width: 38, align: 'center' },
+      { text: 'Note e recapito', width: 40 },
       { text: 'Esito', width: 20 },
     ]
 
@@ -1551,10 +1555,10 @@ export async function generateAuditQuotaPDF(auditResults, year) {
 
     const headerY = addPDFHeader(
       doc,
-      `Audit Quote (Rientri / Nuovi)`,
-      `Anno Riferimento: ${year}`,
+      'Controllo quote: nuovi e rientri',
+      `Anno ${year}`,
       `Righe trovate: ${auditResults.length}`,
-      logoData
+      logoData,
     )
 
     const tableData = auditResults.map((item) => {
@@ -1564,7 +1568,7 @@ export async function generateAuditQuotaPDF(auditResults, year) {
         item.tesseramento.anno.toString(),
         { text: `€ ${quota}`, color: [200, 50, 50] }, // Red for highlight
         `${item.tesseramento.numero_ricevuta || '-'} / ${item.tesseramento.numero_blocchetto || '-'}`,
-        item.reason
+        item.reason,
       ]
     })
 
@@ -1572,8 +1576,8 @@ export async function generateAuditQuotaPDF(auditResults, year) {
       { text: 'Socio', width: 45 },
       { text: 'Anno', width: 15 },
       { text: 'Quota', width: 20 },
-      { text: 'Ric / Bloc', width: 25 },
-      { text: 'Motivazione', width: 80 }
+      { text: 'Ricevuta / blocchetto', width: 42, align: 'center' },
+      { text: 'Perché', width: 68 },
     ]
 
     createPDFTable(doc, headers, tableData, headerY + 10)
@@ -1584,13 +1588,13 @@ export async function generateAuditQuotaPDF(auditResults, year) {
     return {
       success: true,
       blob: doc.output('blob'),
-      filename
+      filename,
     }
   } catch (error) {
     console.error('Errore generazione PDF audit quote:', error)
     return {
       success: false,
-      error: error.message
+      error: error.message,
     }
   }
 }

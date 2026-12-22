@@ -306,7 +306,7 @@ Segui questa checklist per verificare che tutte le funzionalità siano operative
 ### Test 13.3: Personalizza
 
 - [ ] Su Soci per manicchia scegli manicchia e "Non in regola", poi Personalizza: il Report su misura si apre con lo stesso anno, le stesse scelte come etichette e gli ultimi tre anni come colonne
-- [ ] Personalizza di Aventi diritto apre il Report su misura con Diritto di voto, Arretrati e Firma, ordinato per manicchia
+- [ ] Personalizza di Aventi diritto apre il Report su misura con Può votare?, Perché e Firma, ordinato per manicchia
 - [ ] Personalizza di Minorenni e Soci attivi apre il Report su misura con lo stesso elenco del PDF
 
 ### Test 13.4: Cose spostate
@@ -366,10 +366,10 @@ Segui questa checklist per verificare che tutte le funzionalità siano operative
 
 ### Test 15.1: Riepilogo in alto
 
-- [ ] Apri un socio in regola: Quota "Pagata", Arretrati "Nessuno", Voto "Sì"
-- [ ] Apri un socio con uno o due anni scoperti: Arretrati elenca gli anni, Voto "Dopo gli arretrati" con il motivo sotto
-- [ ] Apri un socio che ha saltato due anni e poi ha ripreso a pagare: Voto "Dopo gli arretrati" con i due anni; registrati quelli, Voto "Sì"
-- [ ] Apri un socio fermo da piu' di 3 anni: Arretrati "Da reiscrivere", Voto "No"
+- [ ] Apri un socio in regola: Quota "Pagata", Da pagare per rinnovare "Niente", Voto "Sì" con sotto "Per votare non deve pagare niente"
+- [ ] Apri un socio con uno o due anni scoperti: Da pagare per rinnovare elenca gli anni, Voto "Solo se paga" con sotto "Per votare deve pagare: …"
+- [ ] Apri un socio che ha saltato due anni e poi ha ripreso a pagare: Voto "Solo se paga" con i due anni; registrati quelli, Voto "Sì"
+- [ ] Apri un socio fermo da piu' di 3 anni: Da pagare per rinnovare "Deve reiscriversi…", Voto "No"
 - [ ] Apri un minorenne: Quota "Esente", Voto "No" con il motivo dell'eta'
 
 ### Test 15.2: Pagamenti a tabella
@@ -380,7 +380,7 @@ Segui questa checklist per verificare che tutte le funzionalità siano operative
 - [ ] Quote dal 2027 (finestra del pagamento e Registra ricevute, anno 2027): minorenne campo vuoto con "Minorenne: paga un'offerta, scrivi l'importo versato."; 18-23 anni 15 anche se nuovo; dai 24 anni 15 per chi rinnova o torna dopo 1-3 anni, 30 per un nuovo o per chi e' da reiscrivere; il 2026 propone ancora gli importi di Impostazioni; scegliendo 2026 e 2027 insieme la nota dice "Gli anni scelti hanno quote diverse (2026: 10 €, 2027: 15 €)"
 - [ ] Offerta dei minorenni in Registra ricevute (anno 2027): sulla riga del minorenne "Offerta 2027" e "Invio scrivi l'offerta"; Invio o clic aprono sotto il nome il campo "Offerta €" vuoto, con il cursore dentro; 5,50 e Invio registrano "€ 5,50" e il cursore torna nella ricerca; Invio con campo vuoto o 0 non registra e dice "Scrivi l'importo dell'offerta, o Esc per annullare."; Esc chiude il campo senza registrare; Ctrl+Invio nel campo non cambia ricevuta; cambiando l'anno a 2026 il campo si chiude e la riga propone la quota; col mouse si clicca nel campo e si scrive; tema chiaro e scuro
 - [ ] Nuovo socio minorenne in Registra ricevute (anno 2027): scritta la data di nascita compare "Offerta €" accanto a "Salva e registra"; senza importo non salva niente e porta il cursore nel campo; con l'importo salva il socio e registra l'offerta; un maggiorenne non vede il campo
-- [ ] Un socio con anni non pagati prima dell'ultimo pagamento: quegli anni stanno in una riga chiusa "ANNO–ANNO Anni precedenti: N anni senza pagamento, …: non sono arretrati". "Mostra" li apre (grigi, "Non pagata", link "Registra ANNO"), "Nascondi" li richiude. Con Tab si arriva su "Mostra" e Invio lo apre
+- [ ] Un socio con anni non pagati prima dell'ultimo pagamento: quegli anni stanno in una riga chiusa "ANNO–ANNO Anni precedenti: N anni senza pagamento, …: non servono per rinnovare". "Mostra" li apre (grigi, "Non pagata", link "Registra ANNO"), "Nascondi" li richiude. Con Tab si arriva su "Mostra" e Invio lo apre
 - [ ] Un socio che ha sempre pagato vede tutti gli anni, senza la riga "Anni precedenti"
 - [ ] Date come 18/01/2024, importi come € 10,00, ricevuta come "381, blocchetto 304"
 - [ ] Matita su una quota: cambia l'importo, Invio salva, Esc annulla

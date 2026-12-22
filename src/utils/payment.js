@@ -303,13 +303,14 @@ export function calculatePaymentStatus(socio, paidYears, targetYear) {
 }
 
 /**
- * Testo della colonna arretrati nei PDF
+ * Testo della colonna "Da pagare per rinnovare" nei PDF e nella scheda. Mai un trattino:
+ * chi legge deve avere una risposta certa (Cioti, 22 dicembre 2026).
  * @param {{ arretrati: Array<number>, daReiscrivere: boolean }} stato
  * @returns {string}
  */
 export function descriviArretrati(stato) {
-  if (stato.daReiscrivere) return 'Da reiscrivere'
-  return stato.arretrati.length > 0 ? stato.arretrati.join(', ') : '-'
+  if (stato.daReiscrivere) return 'Deve reiscriversi'
+  return stato.arretrati.length > 0 ? stato.arretrati.join(', ') : 'Niente'
 }
 
 /**
