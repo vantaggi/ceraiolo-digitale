@@ -116,15 +116,15 @@ describe('Home: ricerca e pagamento', () => {
 
   it('Invio durante una ricerca nuova non apre il socio di quella vecchia', async () => {
     let finisci
-    // Solo questa ricerca: quella rimandata dal test di prima non la prende
+    // Solo questa ricerca: quelle rimandate dai test di prima non la prendono
     applyFiltersAndSearch.mockImplementation((filtri) =>
-      filtri.searchTerm === 'rossi' && !finisci
+      filtri.searchTerm === 'rossi m' && !finisci
         ? new Promise((r) => (finisci = () => r([SOCIO])))
         : Promise.resolve([SOCIO]),
     )
     const wrapper = await monta()
     const campo = wrapper.get('#cerca-socio')
-    await campo.setValue('rossi')
+    await campo.setValue('rossi m')
     await new Promise((r) => setTimeout(r, 320))
     await campo.setValue('zorro') // la prima ricerca non e' ancora finita
     finisci()
