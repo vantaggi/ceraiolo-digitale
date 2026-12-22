@@ -8,6 +8,7 @@
  */
 import { isMinorenne, MAX_ANNI_ARRETRATI } from './payment'
 import { dataItaliana } from './data'
+import { confrontaNomi } from './testo'
 
 /** Chiavi del riepilogo, nell'ordine in cui si mostrano. */
 export const VOCI_CONTROLLO = {
@@ -239,6 +240,6 @@ export function controllaDati(soci, tesseramenti, annoOggi) {
   // conferma prima del backup, gli avvisi nuovi no
   summary.incompleti = details.filter((d) => d.incompleto).length
   for (const d of details) delete d.incompleto
-  details.sort((a, b) => testo(a.cognome).localeCompare(testo(b.cognome)))
+  details.sort(confrontaNomi)
   return { summary, details }
 }

@@ -139,6 +139,16 @@ describe('calculatePaymentStatus', () => {
       daReiscrivere: false,
     })
   })
+
+  it("l'anno di iscrizione e' il primo tra quello dichiarato e il primo pagamento", () => {
+    // Anno dichiarato scritto dopo: i pagamenti del 2018-2020 contano lo stesso
+    const socio = { data_nascita: '1980-01-01', data_prima_iscrizione: 2025 }
+    expect(calculatePaymentStatus(socio, [2018, 2019, 2020], 2027)).toEqual({
+      inRegola: false,
+      arretrati: [],
+      daReiscrivere: true,
+    })
+  })
 })
 
 describe('statoAnno (colonne V, X, O, - dei report)', () => {

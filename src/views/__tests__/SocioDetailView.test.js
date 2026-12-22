@@ -181,6 +181,15 @@ describe('SocioDetailView: Modifica apre il modulo del Nuovo socio (bozza 3A)', 
     }
   })
 
+  it("l'anno che vale lasciando vuoto il campo e' quello del primo pagamento", async () => {
+    socio = { id: 7, cognome: 'Alfa', nome: 'Anna', data_nascita: '1980-01-01', data_prima_iscrizione: 2010 }
+    pagamenti = [{ id_tesseramento: 'p', id_socio: 7, anno: 2020, quota_pagata: 10 }]
+    const wrapper = await monta()
+    await bottone(wrapper, 'Modifica').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Se lo lasci vuoto vale 2020.')
+  })
+
   it('salva con updateSocio, che registra la modifica, e torna alle righe', async () => {
     const wrapper = await monta()
     await bottone(wrapper, 'Modifica').trigger('click')
@@ -375,6 +384,19 @@ describe('SocioDetailView: niente si perde o si registra per sbaglio', () => {
     expect(push).not.toHaveBeenCalled()
     dialogState.open = false
     freccia()
+    expect(push).toHaveBeenCalledWith('/socio/2')
+  })
+
+  it('Ctrl+K e Alt+Freccia non aprono il socio precedente', async () => {
+    localStorage.setItem('search_context_ids', '[2,1]')
+    socio = { id: 1, cognome: 'Alfa', nome: 'Anna', data_nascita: '1980-01-01' }
+    await monta()
+    const premi = (opzioni) =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { ...opzioni, bubbles: true }))
+    premi({ key: 'k', ctrlKey: true })
+    premi({ key: 'ArrowLeft', altKey: true })
+    expect(push).not.toHaveBeenCalled()
+    premi({ key: 'k' })
     expect(push).toHaveBeenCalledWith('/socio/2')
   })
 })

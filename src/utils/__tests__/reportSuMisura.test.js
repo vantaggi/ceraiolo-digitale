@@ -41,6 +41,14 @@ describe('filtraSoci', () => {
     socio(4, 'Dorati', { gruppo_appartenenza: '' }, [2025]),
   ]
 
+  it('maiuscole e minuscole non cambiano l\'ordine dei nomi', () => {
+    const elenco = [
+      { id: 1, cognome: 'rossi', nome: 'Bruno' },
+      { id: 2, cognome: 'ROSSI', nome: 'Ada' },
+    ]
+    expect(filtraSoci(elenco, statoIniziale(2026)).map((r) => r.socio.id)).toEqual([2, 1])
+  })
+
   it('senza filtri ci sono tutti, in ordine di cognome', () => {
     expect(cognomi(filtraSoci(soci, statoIniziale(2026)))).toEqual([
       'Azzurri',

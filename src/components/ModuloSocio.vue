@@ -182,6 +182,7 @@ import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/base/AppIcon.vue'
 import { formatDate } from '@/services/export'
 import { SENZA_MANICCHIA } from '@/utils/aventiDiritto'
+import { giornoLocale } from '@/utils/data'
 import { FACOLTATIVI_IN_MODIFICA, trovaOmonimi, validaSocio } from '@/utils/socio'
 
 const dati = defineModel('dati', { type: Object, required: true })
@@ -203,7 +204,7 @@ const props = defineProps({
 })
 
 const NUOVA = '__nuova__'
-const oggi = new Date().toISOString().split('T')[0]
+const oggi = giornoLocale()
 const annoCorrente = new Date().getFullYear()
 const campi = {}
 const toccati = reactive(new Set())

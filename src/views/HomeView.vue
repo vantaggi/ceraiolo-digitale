@@ -177,6 +177,7 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import PageHeader from '@/components/base/PageHeader.vue'
 import { leggiRecenti, leggiRicerca, salvaRicerca } from '@/utils/ricercaSoci'
+import { confrontaNomi } from '@/utils/testo'
 
 // Stato dell'applicazione
 const searchTerm = ref('')
@@ -334,16 +335,19 @@ const onSearch = () => {
   filters.searchTerm = searchTerm.value
 }
 
-const ordinaPerNome = (a, b) =>
-  `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`, 'it', { sensitivity: 'base' })
-
 const cerca = async () => {
-  searchResults.value = (await applyFiltersAndSearch(filters)).sort(ordinaPerNome)
+  const questa = ricercaCorrente
+  const trovati = await applyFiltersAndSearch(filters)
+  if (questa !== ricercaCorrente) return // nel frattempo si e' scritto altro
+  searchResults.value = trovati.sort(confrontaNomi)
   await caricaAnniPagati()
 }
 
+// Cambia a ogni ricerca: quella di prima, se finisce dopo, non segna finita la nuova
+let ricercaCorrente = 0
 const performSearch = async () => {
   clearTimeout(searchTimeout)
+  const questa = ++ricercaCorrente
   if (!hasSearchCriteria.value) {
     searchResults.value = []
     isSearching.value = false
@@ -356,9 +360,9 @@ const performSearch = async () => {
       await cerca()
     } catch (error) {
       console.error('Search error:', error)
-      searchResults.value = []
+      if (questa === ricercaCorrente) searchResults.value = []
     } finally {
-      isSearching.value = false
+      if (questa === ricercaCorrente) isSearching.value = false
     }
   }, 300)
 }

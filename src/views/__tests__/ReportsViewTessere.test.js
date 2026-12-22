@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { generateAllCardsPDF } from '@/services/export'
-import { updateSetting } from '@/services/db'
+import { getAllSociWithTesseramenti, updateSetting } from '@/services/db'
 import ReportsView from '../ReportsView.vue'
 
 // 13 soci inventati, tutti con il pagamento di quest'anno
@@ -70,6 +70,15 @@ describe('Genera tessere: finestra per i fogli impilati', () => {
     impostazioni = {}
     vi.clearAllMocks()
     document.body.innerHTML = ''
+  })
+
+  it('con nessun socio non esce un PDF vuoto', async () => {
+    getAllSociWithTesseramenti.mockResolvedValue([])
+    const wrapper = await monta()
+    await pulsanteGenera(wrapper).trigger('click')
+    await conferma()
+    expect(generateAllCardsPDF).not.toHaveBeenCalled()
+    getAllSociWithTesseramenti.mockResolvedValue(soci)
   })
 
   it('il pulsante apre la finestra e non genera subito', async () => {

@@ -280,8 +280,7 @@ export function calculatePaymentStatus(socio, paidYears, targetYear) {
     return inRegola
   }
 
-  const firstYear =
-    socio.data_prima_iscrizione || (paidYears.length ? Math.min(...paidYears) : targetYear)
+  const firstYear = annoIscrizione(socio, paidYears) ?? targetYear
 
   // Ultimo anno in regola prima dell'anno di riferimento
   let ultimoInRegola = null

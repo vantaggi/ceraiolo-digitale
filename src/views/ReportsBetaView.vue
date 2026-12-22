@@ -10,7 +10,7 @@
         <BaseButton
           variant="primary"
           :loading="generando"
-          :disabled="caricamento || righe.length === 0 || colonne.length === 0"
+          :disabled="caricamento || !annoValido || righe.length === 0 || colonne.length === 0"
           @click="generaPdf"
         >
           <AppIcon name="documento" /> Genera PDF
@@ -57,7 +57,10 @@
             class="campo campo--anno"
           />
           <p class="aiuto">
-            Età, pagato o no, arretrati e diritto di voto si calcolano per questo anno.
+            <template v-if="annoValido">
+              Età, pagato o no, arretrati e diritto di voto si calcolano per questo anno.
+            </template>
+            <template v-else>Scrivi un anno tra il 1950 e il {{ annoCorrente + 5 }}.</template>
           </p>
         </FilterSection>
 
@@ -428,6 +431,12 @@ onMounted(async () => {
   }
 })
 
+const annoValido = computed(
+  () =>
+    Number.isInteger(stato.value.anno) &&
+    stato.value.anno >= 1950 &&
+    stato.value.anno <= annoCorrente + 5,
+)
 const anno = computed(() => (Number.isInteger(stato.value.anno) ? stato.value.anno : annoCorrente))
 // Lo stato con un anno sempre valido, anche mentre si sta scrivendo nel campo
 const statoValido = computed(() => ({ ...stato.value, anno: anno.value }))
