@@ -13,7 +13,7 @@
           type="number"
           class="sessione__input sessione__input--anno"
           :aria-invalid="!!sessionErrors.annoRiferimento"
-          :min="currentYear"
+          :min="PRIMO_ANNO"
           :max="ULTIMO_ANNO"
         />
       </div>
@@ -400,9 +400,20 @@ const ICONA_TONO = { ok: 'ok', attenzione: 'attenzione', errore: 'errore', neutr
 
 // Dati di sessione: si ricordano tra una visita e l'altra (solo comodita', nel browser)
 const CHIAVE_SESSIONE = 'incassi_sessione'
+/**
+ * Anno e data valgono finche' si resta nell'anno in cui sono stati scritti: a gennaio si
+ * riparte da oggi, senza trascinare quelli di dicembre. Chi a gennaio sceglie il 2026 per
+ * finire i blocchetti vecchi li ritrova, perche' li ha scritti nell'anno nuovo.
+ * Senza `scrittaNel` (sessioni salvate prima) decide l'anno della data delle ricevute.
+ */
 const sessioneSalvata = () => {
   try {
     const s = JSON.parse(localStorage.getItem(CHIAVE_SESSIONE) || '{}')
+    const scrittaNel = s.scrittaNel ?? Number(String(s.dataPagamento || '').slice(0, 4))
+    if (scrittaNel !== new Date().getFullYear()) {
+      delete s.annoRiferimento
+      delete s.dataPagamento
+    }
     return {
       ...(Number.isInteger(s.annoRiferimento) ? { annoRiferimento: s.annoRiferimento } : {}),
       ...(Number.isInteger(s.numeroBlocchetto) && s.numeroBlocchetto > 0
@@ -424,7 +435,7 @@ const sessionData = reactive({
 })
 watch(sessionData, () => {
   try {
-    localStorage.setItem(CHIAVE_SESSIONE, JSON.stringify(sessionData))
+    localStorage.setItem(CHIAVE_SESSIONE, JSON.stringify({ ...sessionData, scrittaNel: new Date().getFullYear() }))
   } catch {
     // senza memoria del browser la pagina funziona lo stesso
   }
@@ -648,7 +659,18 @@ const blocchettoSuccessivo = () => {
   focusRicerca()
 }
 
-const incrementReceipt = () => vaiARicevuta(currentReceipt.numero + 1)
+/** Ricevuta successiva: all'ultima del blocchetto ci si ferma, quella dopo e' di un altro. */
+const incrementReceipt = () => {
+  if (currentReceipt.numero === intervallo.value?.a) {
+    const n = sessionData.numeroBlocchetto
+    esito.value = {
+      testo: `Blocchetto ${n} finito: la ${currentReceipt.numero} è la sua ultima ricevuta. Per continuare passa al blocchetto ${n + 1}.`,
+      tono: 'attenzione',
+    }
+    return
+  }
+  return vaiARicevuta(currentReceipt.numero + 1)
+}
 
 const decrementReceipt = () => {
   if (currentReceipt.numero > 1) vaiARicevuta(currentReceipt.numero - 1)

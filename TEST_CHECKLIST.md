@@ -326,6 +326,7 @@ Segui questa checklist per verificare che tutte le funzionalità siano operative
 - [ ] In alto una riga sola con anno, blocchetto (con "ricevute 1–10" accanto), data delle ricevute e "Suoni"; sotto, a sinistra "Cerca il socio" con il cursore gia' nel campo, a destra la ricevuta e sotto il riquadro del blocchetto
 - [ ] Al computer (1366×768) con 3 soci sulla ricevuta si vedono ricerca, ricevuta, totale e "Ricevuta successiva" senza scorrere
 - [ ] Ricaricando la pagina anno, blocchetto e data restano quelli di prima
+- [ ] La prima volta nell'anno nuovo anno e data ripartono da oggi e il blocchetto resta; scegliendo 2026 e 15/12/2026 si registra e, ricaricando, restano
 - [ ] Blocchetto vuoto: errore in rosso nella riga dei dati, e Invio non registra
 - [ ] Niente "Turbo Mode" e niente finestra del pagamento in questa pagina
 - [ ] Tema chiaro e scuro leggibili; da telefono (320 px) tutto in colonna, niente scorrimento di lato
@@ -350,7 +351,7 @@ Segui questa checklist per verificare che tutte le funzionalità siano operative
 - [ ] Scelto un blocchetto vuoto la ricevuta parte dalla prima del blocchetto (blocchetto 2: 11); gia' iniziato, dalla prima ancora da inserire
 - [ ] Il riquadro dice in una riga quante ricevute su 10, quanti soci e quanto incassato; se manca una ricevuta (anche la prima del blocchetto) la elenca, e un clic porta li'
 - [ ] "Da inserire" dice quali ricevute restano fino alla fine del blocchetto; finito il blocchetto dice che e' arrivato all'ultima
-- [ ] Andando con la freccia oltre l'ultima ricevuta compare l'avviso "La ricevuta N non e' del blocchetto"
+- [ ] All'ultima ricevuta del blocchetto Ctrl+Invio, la freccia e "Ricevuta successiva" si fermano e la ricevuta dice "Blocchetto N finito"
 - [ ] Sui blocchetti gia' registrati: se compare "ricevute registrate con un numero fuori dal blocchetto", la regola delle 10 ricevute non vale per quel blocchetto (segnarlo nel foglio esiti)
 - [ ] Una ricevuta inserita in un altro giorno mostra i suoi soci (anche dopo aver ricaricato la pagina)
 - [ ] Dopo ogni pagamento (anche con "Nuovo socio" e "Aggiungi l'arretrato") ricevuta, totale e riquadro si aggiornano; togliendo un socio dalla ricevuta il buco ricompare
