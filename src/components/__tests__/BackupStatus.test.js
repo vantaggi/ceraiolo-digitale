@@ -8,8 +8,9 @@ import BackupStatus from '../BackupStatus.vue'
 vi.mock('@/services/backupService', () => ({
   backupService: { initialize: vi.fn(), resume: vi.fn(), performBackup: vi.fn() },
 }))
+const errore = vi.hoisted(() => vi.fn())
 vi.mock('vue-toastification', () => ({
-  useToast: () => ({ success() {}, error() {} }),
+  useToast: () => ({ success() {}, error: errore }),
 }))
 
 const monta = () =>
@@ -71,5 +72,21 @@ describe('BackupStatus', () => {
     expect(wrapper.text()).toContain('Backup non riuscito')
     await wrapper.get('button').trigger('click')
     expect(backupService.performBackup).toHaveBeenCalledWith(true)
+  })
+
+  it("permesso dato ma cartella che manca: lo dice, e non incolpa il permesso", async () => {
+    const store = useBackupStore()
+    store.hasDirectory = true
+    store.autoBackupEnabled = true
+    store.isAuthorized = false
+    backupService.resume.mockImplementationOnce(async () => {
+      store.isAuthorized = true
+      return false
+    })
+    const wrapper = monta()
+    await flushPromises()
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(errore).toHaveBeenCalledWith(expect.stringContaining('Backup non riuscito'))
   })
 })

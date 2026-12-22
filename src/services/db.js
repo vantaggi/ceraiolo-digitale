@@ -1972,13 +1972,26 @@ export async function getRecentActivity(limit = 10) {
     // Per id, che cresce sempre: dopo un ripristino fatto prima di dicembre 2026 l'ora delle
     // righe e' testo, che nell'indice viene dopo ogni numero e copriva le modifiche nuove
     const changes = await db.local_changes.orderBy('id').reverse().limit(limit).toArray()
+    // Di una cancellazione contano i dati di prima (dopo un ripristino new_data e' {})
+    const datiDi = (c) =>
+      String(c.change_type).toLowerCase() === 'delete' ? c.old_data : c.new_data
     const idSoci = changes
       .filter((c) => c.table_name === 'tesseramenti')
-      .map((c) => Number((c.new_data || c.old_data)?.id_socio))
+      .map((c) => Number(datiDi(c)?.id_socio))
       .filter(Number.isInteger)
     const nomi = await getNomiSoci(idSoci)
-    const di = (dati) => {
-      const s = nomi.get(Number(dati?.id_socio))
+    const di = (c) => {
+      const id = Number(datiDi(c)?.id_socio)
+      // Il numero di un socio eliminato passa al prossimo nuovo: le righe piu' vecchie della
+      // sua creazione sono di un'altra persona
+      const diUnAltro = changes.some(
+        (x) =>
+          x.id > c.id &&
+          x.table_name === 'soci' &&
+          String(x.change_type).toLowerCase() === 'create' &&
+          Number(x.record_id) === id,
+      )
+      const s = diUnAltro ? null : nomi.get(id)
       return s ? ` di ${[s.cognome, s.nome].filter(Boolean).join(' ')}` : ''
     }
 
@@ -1999,10 +2012,10 @@ export async function getRecentActivity(limit = 10) {
         case 'tesseramenti':
           description =
             tipo === 'create'
-              ? `Registrato pagamento ${c.new_data?.anno}${di(c.new_data)}`
+              ? `Registrato pagamento ${c.new_data?.anno}${di(c)}`
               : tipo === 'update'
-                ? `Modificata quota ${c.new_data?.anno ?? ''}${di(c.new_data)}`.trim()
-                : `Cancellato pagamento ${c.old_data?.anno ?? ''}${di(c.old_data)}`.trim()
+                ? `Modificata quota ${c.new_data?.anno ?? ''}${di(c)}`.trim()
+                : `Cancellato pagamento ${c.old_data?.anno ?? ''}${di(c)}`.trim()
           break
         case 'settings':
           description =
@@ -2010,12 +2023,14 @@ export async function getRecentActivity(limit = 10) {
           break
         case 'blocchetti': {
           const verbo = { create: 'Assegnato', delete: 'Eliminato' }[tipo] || 'Modificato'
-          const dati = tipo === 'delete' ? c.old_data : c.new_data
-          description = `${verbo} blocchetto ${dati?.numero_blocchetto ?? ''}`.trim()
+          description = `${verbo} blocchetto ${datiDi(c)?.numero_blocchetto ?? ''}`.trim()
           break
         }
         case 'manicchie':
           description = `Rinominata manicchia: ${c.old_data?.nome} in ${c.new_data?.nome}`
+          break
+        case 'correzione':
+          description = `Corretti blocchetti e ricevute: ${c.new_data?.pagamenti} pagamenti, ${c.new_data?.blocchetti} blocchetti`
           break
         default:
           description = `${c.change_type} in ${c.table_name}`
@@ -2311,6 +2326,14 @@ export async function normalizeDatabaseData() {
     console.log(
       `Pulizia Blocchetti Fantasma conclusa: eliminati ${deletedBlocchetti} falsi blocchetti generati dallo storico.`,
     )
+
+    if (recordsToFix.length + deletedBlocchetti > 0) {
+      await logLocalChange('correzione', 'blocchetti-ricevute', 'UPDATE', null, {
+        pagamenti: recordsToFix.length,
+        blocchetti: deletedBlocchetti,
+        id_pagamenti: recordsToFix.map((t) => t.id_tesseramento),
+      })
+    }
 
     return recordsToFix.length + deletedBlocchetti
   } catch (error) {
