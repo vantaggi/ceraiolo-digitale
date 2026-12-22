@@ -684,6 +684,7 @@ const generaTessere = () =>
       tessere.escludiDa,
       annoTessere.value,
     )
+    if (soci.length === 0) return avviso('Nessuna tessera da stampare con queste scelte')
     const risultati = await generateAllCardsPDF(
       soci,
       anno.value,

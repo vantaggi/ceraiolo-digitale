@@ -7,6 +7,7 @@
  * Un solo anno di riferimento vale per tutto il report: eta' (dal solo anno di nascita),
  * pagato o no, arretrati e diritto di voto si calcolano per quell'anno.
  */
+import { confrontaNomi } from './testo'
 import { calculatePaymentStatus, descriviArretrati, isMinorenne, statoAnno } from './payment'
 import { iscrittoTraAnni } from './iscrizione'
 import { valutaDirittoVoto } from './voto'
@@ -189,7 +190,7 @@ export function filtraSoci(soci, stato) {
     if (sort.by === 'gruppo') c = confronta(manicchia(a.socio), manicchia(b.socio))
     else if (sort.by === 'anno_nascita') c = annoNascita(a) - annoNascita(b)
     if (c === 0)
-      c = confronta(a.socio.cognome, b.socio.cognome) || confronta(a.socio.nome, b.socio.nome)
+      c = confrontaNomi(a.socio, b.socio)
     return sort.descending ? -c : c
   })
   return righe

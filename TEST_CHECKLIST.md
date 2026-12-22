@@ -566,3 +566,15 @@ Lo stesso modulo e le stesse regole nei due punti: Soci › Nuovo socio e Incass
 - [ ] Registra ricevute: Invio mentre si sta ancora scrivendo non registra il socio di prima
 - [ ] Registra ricevute: lo stesso socio sulla stessa ricevuta per il 2026 e poi per il 2027
 - [ ] Scheda, Modifica: cambiando pagina con modifiche non salvate l'app chiede prima di uscire
+
+### Test 30.2: Backup, ripristino e registro
+
+- [ ] Con il backup automatico attivo sulla chiavetta: tolta la chiavetta e modificato un socio, dopo pochi secondi in alto compare "Backup non riuscito"; rimessa la chiavetta, un clic lo riporta a "Backup: adesso"
+- [ ] "Cancella tutto" lascia nella cartella un file `ceraiolo_prima_della_cancellazione_...` che resta anche dopo le modifiche successive
+- [ ] Dopo un ripristino le "Ultime modifiche" hanno data e ora, e quelle nuove stanno in cima
+
+### Test 30.3: Elenchi e PDF
+
+- [ ] Nei PDF a parita' di cognome si va in ordine di nome, e "Rossi" sta tutto prima di "Rossini"
+- [ ] Soci, PDF di un elenco con piu' manicchie: il titolo dice "Tutti"
+- [ ] Lista recupero: una nota su piu' righe resta su piu' righe

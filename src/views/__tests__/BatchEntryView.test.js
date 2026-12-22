@@ -523,4 +523,20 @@ describe('Registra ricevute: la quota va alla persona, alla ricevuta e alla data
     expect(salvati).toEqual([])
     expect(wrapper.get('.sessione__errore').text()).toContain(messaggio)
   })
+
+  it('il nome dopo, cominciato durante il salvataggio, non perde lettere', async () => {
+    const wrapper = await monta()
+    const campo = wrapper.get('#cerca-socio')
+    await campo.setValue('verdi')
+    await new Promise((r) => setTimeout(r, 200))
+    const { promessa, sciogli } = inSospeso()
+    attesaSalvataggio = promessa
+    await campo.trigger('keydown', { key: 'Enter' })
+    await campo.setValue('verdir') // la "r" di Rossi arriva prima della fine
+    sciogli()
+    await flushPromises()
+    expect(salvati).toHaveLength(1)
+    expect(campo.element.value).toBe('r')
+    expect([campo.element.selectionStart, campo.element.selectionEnd]).toEqual([1, 1])
+  })
 })

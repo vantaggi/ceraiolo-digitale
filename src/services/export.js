@@ -1,6 +1,11 @@
 import jsPDF from 'jspdf'
 import * as XLSX from 'xlsx'
-import { caricaModelloTessera, creaPDFTessere, ordinePerTaglioAPila } from './tessere'
+import {
+  caricaModelloTessera,
+  creaPDFTessere,
+  ordinePerTaglioAPila,
+  testoStampabile,
+} from './tessere'
 import { db, updateSetting, exportAllSoci, exportAllTesseramenti } from './db'
 import {
   calculateAgeInYear,
@@ -10,7 +15,8 @@ import {
   statoAnno,
 } from '@/utils/payment'
 import { annoIscrizione, isNuovo } from '@/utils/iscrizione'
-import { dataItaliana } from '@/utils/data'
+import { dataItaliana, giornoLocale } from '@/utils/data'
+import { confrontaNomi, nomeCompleto } from '@/utils/testo'
 import { VOCI_CONTROLLO } from '@/utils/controlliDati'
 import logoUrl from '@/assets/logo_santantoniari.jpg'
 
@@ -59,6 +65,19 @@ export function createPDFDocument(orientation = 'landscape', format = 'a4') {
   })
 }
 
+// Helvetica ha le lettere dell'Europa occidentale (Windows-1252): le altre (ř, Ș) uscivano
+// come segni a caso. Come sulle tessere, diventano la lettera semplice.
+const siScrive = (carattere) =>
+  /[ -~\u00a0-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/.test(carattere)
+
+/** Testo per i PDF a tabella; gli a capo scritti nel dato restano. */
+const perPDF = (testo) =>
+  String(testo ?? '')
+    .split(/\r\n?|\n/)
+    .map((riga) => testoStampabile(riga, siScrive).testo)
+    .filter(Boolean)
+    .join('\n')
+
 // Impaginazione comune dei PDF (mm). I margini valgono sia in verticale sia in orizzontale.
 const MARGINE = 12
 const MARGINE_BASSO = 14 // spazio lasciato al numero di pagina
@@ -70,13 +89,14 @@ const INTERLINEA = (FONT_TABELLA * 1.15 * 25.4) / 72 // altezza di una riga di t
 /**
  * Aggiunge header standard al PDF, centrato sulla larghezza della pagina
  * @param {jsPDF} doc - Documento PDF
- * @param {string} title - Titolo principale
- * @param {string} subtitle - Sottotitolo (opzionale)
- * @param {string} summary - Testo riassuntivo (opzionale)
+ * @param {string} titolo - Titolo principale
+ * @param {string} sottotitolo - Sottotitolo (opzionale)
+ * @param {string} riassunto - Testo riassuntivo (opzionale)
  * @param {string} logoData - Dati Base64 del logo (opzionale)
  * @returns {number} Posizione Y dopo l'header
  */
-export function addPDFHeader(doc, title, subtitle = '', summary = '', logoData = null) {
+export function addPDFHeader(doc, titolo, sottotitolo = '', riassunto = '', logoData = null) {
+  const [title, subtitle, summary] = [titolo, sottotitolo, riassunto].map(perPDF)
   const larghezzaPagina = doc.internal.pageSize.getWidth()
   const centro = larghezzaPagina / 2
   // Il testo resta fuori dalla fascia del logo, a sinistra, e dal suo riflesso a destra
@@ -211,11 +231,17 @@ export function createPDFTable(doc, headers, rows, startY, rowHeight = 7) {
     // Testo di ogni cella, a capo solo se non entra nella colonna
     const celle = row.map((cellValue, i) => {
       const isObject = typeof cellValue === 'object' && cellValue !== null
-      const text = String((isObject ? cellValue.text : cellValue) ?? '')
+      const text = perPDF(isObject ? cellValue.text : cellValue)
       const color = isObject ? cellValue.color : null
       const maxWidth = larghezze[i] - 3
-      // Una parola sola non si spezza: jsPDF la dividerebbe in righe vuote
-      const vaACapo = text.includes(' ') && doc.getTextWidth(text) > maxWidth
+      // Una parola sola si spezza solo se uscirebbe da una colonna di testo (note, nomi): date
+      // ed eta', centrate in colonne strette, si leggono meglio intere
+      const limite = text.includes(' ')
+        ? maxWidth
+        : allineamento[i] === 'left'
+          ? larghezze[i] - 1
+          : Infinity
+      const vaACapo = text.includes('\n') || doc.getTextWidth(text) > limite
       const lines = vaACapo ? doc.splitTextToSize(text, maxWidth).filter((l) => l !== '') : [text]
       return { lines, color }
     })
@@ -302,7 +328,7 @@ export function generatePDFFilename(baseName, params = {}) {
   })
 
   // Aggiungi data
-  parts.push(new Date().toISOString().split('T')[0])
+  parts.push(giornoLocale())
 
   return sanitizeFilename(`${parts.join('_')}.pdf`)
 }
@@ -345,7 +371,9 @@ export async function generateSociPDF(sociList, renewalYear) {
     }
 
     // Header
-    const gruppoNome = sociList[0]?.gruppo_appartenenza || 'Tutti'
+    // Il nome della manicchia solo se e' la stessa per tutti: un elenco misto e' "Tutti"
+    const manicchie = new Set(sociList.map((s) => s.gruppo_appartenenza || ''))
+    const gruppoNome = (manicchie.size === 1 && [...manicchie][0]) || 'Tutti'
     const headerY = addPDFHeader(
       doc,
       `Elenco ${gruppoNome}`,
@@ -356,7 +384,7 @@ export async function generateSociPDF(sociList, renewalYear) {
 
     // Prepara i dati per la tabella
     const tableData = sociList
-      .sort((a, b) => a.cognome.localeCompare(b.cognome))
+      .sort(confrontaNomi)
       .map((socio) => {
         // Calcola gli arretrati
         const anniPagati = socio.tesseramenti ? socio.tesseramenti.map((t) => t.anno) : []
@@ -364,7 +392,7 @@ export async function generateSociPDF(sociList, renewalYear) {
         const status = calculatePaymentStatus(socio, anniPagati, renewalYear)
 
         return [
-          `${socio.cognome} ${socio.nome}`,
+          nomeCompleto(socio),
           socio.gruppo_appartenenza || '-',
           descriviArretrati(status),
           '', // Colonna vuota per scrivere a mano
@@ -462,7 +490,7 @@ export async function generateRenewalListPDF(soci, renewalYear) {
 
   // Prepara i dati per la tabella
   const tableData = soci
-    .sort((a, b) => a.cognome.localeCompare(b.cognome))
+    .sort(confrontaNomi)
     .map((socio) => {
       // Calcola gli arretrati
       const anniPagati = socio.tesseramenti.map((t) => t.anno)
@@ -470,7 +498,7 @@ export async function generateRenewalListPDF(soci, renewalYear) {
       const status = calculatePaymentStatus(socio, anniPagati, renewalYear)
 
       return [
-        `${socio.cognome} ${socio.nome}`,
+        nomeCompleto(socio),
         socio.gruppo_appartenenza || '-',
         descriviArretrati(status),
         '', // Colonna vuota per scrivere a mano
@@ -568,7 +596,7 @@ const descriviTotali = (t) => {
   const parti = [`Sì: ${t.si}`, `Regolarizza: ${t.regolarizza}`]
   if (t.no > 0) parti.push(`No: ${t.no}`)
   if (t.quoteMancanti > 0) parti.push(`Quote da recuperare: ${t.quoteMancanti}`)
-  return parti.join('   ·   ')
+  return parti.join(' · ')
 }
 
 /**
@@ -604,7 +632,7 @@ export async function generateAventiDirittoPDF(elenco, annoElezione, opzioni = {
   const riga = (r, conManicchia) => {
     const voto = DIRITTO_VOTO_PDF[r.stato]
     return [
-      `${r.socio.cognome} ${r.socio.nome}`,
+      nomeCompleto(r.socio),
       ...(conManicchia ? [r.socio.gruppo_appartenenza || '-'] : []),
       formatDate(r.socio.data_nascita),
       ...anni.map((a) => cellaStatoAnno(r.socio, r.anniPagati, a)),
@@ -682,7 +710,7 @@ export async function generateActiveMembersPDF(soci, targetYear) {
     const getStatus = (year) => cellaStatoAnno(socio, anniPagati, year)
 
     return [
-      `${socio.cognome} ${socio.nome}`,
+      nomeCompleto(socio),
       socio.gruppo_appartenenza || '-',
       birthDateStr,
       getStatus(targetYear - 5),
@@ -732,7 +760,7 @@ export async function generateSingleCardPDF(socio, renewalYear) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = sanitizeFilename(`tessera_${socio.cognome}_${socio.nome}_${renewalYear}.pdf`)
+  a.download = sanitizeFilename(`tessera_${nomeCompleto(socio)}_${renewalYear}.pdf`)
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
@@ -755,23 +783,20 @@ export async function generateAllCardsPDF(
   perFoglio = 0,
 ) {
   const modello = await caricaModelloTessera()
-  // Un socio senza cognome non ferma l'ordinamento
-  const sociOrdinati = [...soci].sort((a, b) =>
-    String(a.cognome ?? '').localeCompare(String(b.cognome ?? '')),
-  )
+  const sociOrdinati = [...soci].sort(confrontaNomi)
   const pagine = ordinePerTaglioAPila(sociOrdinati, perFoglio)
   // Con un foglio solo (o meno) l'ordine resta quello di cognome
   const impilati = pagine.some((socio, i) => socio !== sociOrdinati[i])
   // Nomi con lettere che il carattere della tessera non ha (scritte con la lettera semplice)
   const nomiCambiati = []
   const pdfBytes = await creaPDFTessere(pagine, modello, onProgress, (socio) =>
-    nomiCambiati.push([socio.cognome, socio.nome].filter(Boolean).join(' ')),
+    nomiCambiati.push(nomeCompleto(socio)),
   )
   const blob = new Blob([pdfBytes], { type: 'application/pdf' })
 
   const fileName = sanitizeFilename(
     // Nel nome si vede che le pagine non sono in ordine di cognome, e per quanti per foglio
-    `tessere_complete_${renewalYear}_${new Date().toISOString().split('T')[0]}${impilati ? `_fogli_impilati_${perFoglio}_per_foglio` : ''}.pdf`,
+    `tessere_complete_${renewalYear}_${giornoLocale()}${impilati ? `_fogli_impilati_${perFoglio}_per_foglio` : ''}.pdf`,
   )
 
   // Ritorna un array con un solo elemento (per compatibilità)
@@ -827,9 +852,9 @@ export async function generateNewMembersPDF(newMembers, year, ageCategory = 'tut
 
     // Prepara i dati per la tabella
     const tableData = newMembers
-      .sort((a, b) => a.cognome.localeCompare(b.cognome))
+      .sort(confrontaNomi)
       .map((member) => [
-        `${member.cognome} ${member.nome}`,
+        nomeCompleto(member),
         formatDate(member.data_nascita),
         member.gruppo_appartenenza || '-',
         member.primo_anno,
@@ -909,10 +934,10 @@ export async function generateCompletePaymentListPDF(payments, ageCategory = 'tu
 
     // Prepara i dati per la tabella
     const tableData = payments.map((payment) => [
-      `${payment.socio.cognome} ${payment.socio.nome}`,
+      nomeCompleto(payment.socio),
       payment.anno.toString(),
       formatDate(payment.data_pagamento),
-      payment.quota_pagata ? `€ ${payment.quota_pagata.toFixed(2)}` : '-',
+      payment.quota_pagata ? `€ ${Number(payment.quota_pagata).toFixed(2)}` : '-',
       payment.numero_ricevuta?.toString() || '-',
       payment.numero_blocchetto?.toString() || '-',
     ])
@@ -1016,7 +1041,7 @@ export async function generateMembersByGroupPDF(
         : { text: 'X', color: [200, 50, 50] } // Red
 
       return [
-        `${member.cognome} ${member.nome}`,
+        nomeCompleto(member),
         member.gruppo_appartenenza || '-',
         formatDate(member.data_nascita),
         // Show only last 5 years to save space
@@ -1261,7 +1286,7 @@ export async function exportDataToExcel() {
     })
 
     // Genera il file e avvia il download
-    const timestamp = new Date().toISOString().split('T')[0]
+    const timestamp = giornoLocale()
     const filename = `ceraiolo_dati_${timestamp}.xlsx`
     XLSX.writeFile(workbook, filename)
   } catch (error) {
@@ -1321,7 +1346,7 @@ export async function generateChurnPDF(soci, year) {
       const lastPaymentStr = lastPayment > 0 ? String(lastPayment) : 'Mai'
 
       return [
-        `${socio.cognome} ${socio.nome}`,
+        nomeCompleto(socio),
         socio.gruppo_appartenenza || '-',
         lastPaymentStr,
         socio.note || '', // lo schema non ha il telefono: le note sono l'unico recapito
@@ -1397,7 +1422,7 @@ export async function generateAuditPDF(auditData) {
 
     // Prepara i dati per la tabella
     const tableData = auditData.details.map((item) => {
-      return [`${item.cognome} ${item.nome}`, item.issues.join(', ')]
+      return [nomeCompleto(item), item.issues.join(', ')]
     })
 
     // Configurazione tabella
@@ -1434,7 +1459,7 @@ export async function exportSettingsToJson() {
       settingsObj[s.key] = s.value
     })
 
-    const timestamp = new Date().toISOString().split('T')[0]
+    const timestamp = giornoLocale()
     const filename = `ceraiolo_settings_${timestamp}.json`
 
     const jsonStr = JSON.stringify(settingsObj, null, 2)
@@ -1529,7 +1554,7 @@ export async function generateAuditQuotaPDF(auditResults, year) {
     const tableData = auditResults.map((item) => {
       const quota = Number(item.tesseramento.quota_pagata || 0).toFixed(2)
       return [
-        `${item.socio.cognome} ${item.socio.nome}`,
+        nomeCompleto(item.socio),
         item.tesseramento.anno.toString(),
         { text: `€ ${quota}`, color: [200, 50, 50] }, // Red for highlight
         `${item.tesseramento.numero_ricevuta || '-'} / ${item.tesseramento.numero_blocchetto || '-'}`,
@@ -1548,7 +1573,7 @@ export async function generateAuditQuotaPDF(auditResults, year) {
     createPDFTable(doc, headers, tableData, headerY + 10)
     addPDFFooter(doc)
 
-    const filename = `Audit_Quote_Rientri_${year}_${new Date().toISOString().split('T')[0]}.pdf`
+    const filename = `Audit_Quote_Rientri_${year}_${giornoLocale()}.pdf`
 
     return {
       success: true,

@@ -3,7 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 
 // Solo dati inventati
 const SOCIO = { id: 1, cognome: 'Rossi', nome: 'Mario' }
-const indirizzo = vi.hoisted(() => ({ query: {} }))
+const indirizzo = vi.hoisted(() => ({ query: {}, push: vi.fn() }))
 vi.mock('@/services/db', () => ({
   db: {
     soci: {
@@ -14,7 +14,7 @@ vi.mock('@/services/db', () => ({
   },
   getAllSociWithTesseramenti: async () => [],
   addTesseramenti: vi.fn(),
-  applyFiltersAndSearch: async () => [SOCIO],
+  applyFiltersAndSearch: vi.fn(async () => [SOCIO]),
   getAnniPagatiDiSoci: async () => new Map(),
   getRecentActivity: vi.fn(async () => []),
   getUniqueGroups: async () => [],
@@ -25,12 +25,12 @@ vi.mock('@/services/export', () => ({
 }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: indirizzo.query }),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: indirizzo.push, replace: vi.fn() }),
   RouterLink: { template: '<a><slot /></a>' },
 }))
 vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 
-const { addTesseramenti, getRecentActivity } = await import('@/services/db')
+const { addTesseramenti, applyFiltersAndSearch, getRecentActivity } = await import('@/services/db')
 const { default: HomeView } = await import('../HomeView.vue')
 
 const aggiorna = vi.fn()
@@ -112,5 +112,24 @@ describe('Home: ricerca e pagamento', () => {
     await new Promise((r) => setTimeout(r, 130))
     expect(document.activeElement).toBe(campo.element)
     expect([campo.element.selectionStart, campo.element.selectionEnd]).toEqual([1, 1])
+  })
+
+  it('Invio durante una ricerca nuova non apre il socio di quella vecchia', async () => {
+    let finisci
+    // Solo questa ricerca: quella rimandata dal test di prima non la prende
+    applyFiltersAndSearch.mockImplementation((filtri) =>
+      filtri.searchTerm === 'rossi' && !finisci
+        ? new Promise((r) => (finisci = () => r([SOCIO])))
+        : Promise.resolve([SOCIO]),
+    )
+    const wrapper = await monta()
+    const campo = wrapper.get('#cerca-socio')
+    await campo.setValue('rossi')
+    await new Promise((r) => setTimeout(r, 320))
+    await campo.setValue('zorro') // la prima ricerca non e' ancora finita
+    finisci()
+    await flushPromises()
+    await campo.trigger('keydown', { key: 'Enter' })
+    expect(indirizzo.push).not.toHaveBeenCalled()
   })
 })

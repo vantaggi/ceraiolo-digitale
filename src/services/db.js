@@ -20,7 +20,7 @@ import { anniPagatiPerSocio, passaFiltri } from '@/utils/ricercaSoci'
 import { isIscritto, isNuovo, iscrittoTraAnni } from '@/utils/iscrizione'
 import { isDeceduto } from '@/utils/socio'
 import { giornoLocale } from '@/utils/data'
-import { normalizzaTesto } from '@/utils/testo'
+import { confrontaNomi, normalizzaTesto } from '@/utils/testo'
 
 // Create a new Dexie database instance
 export const db = new Dexie('CeraioloDigitaleDB')
@@ -1557,11 +1557,8 @@ export async function getCompletePaymentList(
 
     // Sort by socio name and then by year
     return filteredPayments.sort((a, b) => {
-      const nameCompare = (a.socio.cognome + a.socio.nome).localeCompare(
-        b.socio.cognome + b.socio.nome,
-      )
-      if (nameCompare !== 0) return nameCompare
-      return a.anno - b.anno
+      // Due omonimi non si mescolano: ognuno con i suoi anni di fila
+      return confrontaNomi(a.socio, b.socio) || a.socio.id - b.socio.id || a.anno - b.anno
     })
   } catch (error) {
     console.error('Error getting complete payment list:', error)
@@ -1649,7 +1646,7 @@ export async function getMembersByGroup(
     return result.sort((a, b) => {
       const groupCompare = (a.gruppo_appartenenza || '').localeCompare(b.gruppo_appartenenza || '')
       if (groupCompare !== 0) return groupCompare
-      return (a.cognome + a.nome).localeCompare(b.cognome + b.nome)
+      return confrontaNomi(a, b)
     })
   } catch (error) {
     console.error('Error getting members by group:', error)
@@ -1753,7 +1750,7 @@ export async function getActiveMembersLast5Years(targetYear) {
     return activeMembers.sort((a, b) => {
       const groupCompare = (a.gruppo_appartenenza || '').localeCompare(b.gruppo_appartenenza || '')
       if (groupCompare !== 0) return groupCompare
-      return (a.cognome + a.nome).localeCompare(b.cognome + b.nome)
+      return confrontaNomi(a, b)
     })
   } catch (error) {
     console.error('Error getting active members last 5 years:', error)
@@ -2391,7 +2388,7 @@ export async function getQuotaAuditList(targetYear) {
     }
 
     // Ordina per cognome e nome
-    return anomalies.sort((a, b) => a.socio.cognome.localeCompare(b.socio.cognome))
+    return anomalies.sort((a, b) => confrontaNomi(a.socio, b.socio))
   } catch (error) {
     console.error("Errore durante l'Audit Quote:", error)
     throw new Error(`Impossibile generare l'audit delle quote: ${error.message}`)
