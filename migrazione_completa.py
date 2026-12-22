@@ -68,7 +68,11 @@ def format_date(date_input):
         return date_input.strftime('%Y-%m-%d')
     try:
         # Gestisce formati come '29/08/1994' o '29/08/94'
-        return pd.to_datetime(date_input, dayfirst=True, errors='coerce').strftime('%Y-%m-%d')
+        data = pd.to_datetime(date_input, dayfirst=True, errors='coerce')
+        if data.year > datetime.now().year:
+            # '29/08/45' verrebbe letto 2045
+            data = data.replace(year=data.year - 100)
+        return data.strftime('%Y-%m-%d')
     except (ValueError, TypeError, AttributeError):
         return str(date_input) # Mantiene originale se il parsing fallisce
 
@@ -197,7 +201,7 @@ def process_file(csv_path):
                     data_pag_raw = row.get(df.columns[year_col_index + 3])
                     
                     # Converti in numeri, default a 0 in caso di fallimento
-                    quota = float(str(quota_val).replace(',', '.'))
+                    quota = float(str(quota_val).replace('€', '').strip().replace(',', '.'))
                     ricevuta = int(float(str(ricevuta_raw).strip() or '0'))
                     blocchetto = int(float(str(blocchetto_raw).strip() or '0'))
                     data_pagamento = format_date(data_pag_raw)
@@ -214,8 +218,8 @@ def process_file(csv_path):
                         VALUES (?, ?, ?, ?, ?, ?)
                         ''', (socio_id, anno, data_pagamento, quota, ricevuta, blocchetto))
             except (ValueError, TypeError) as e:
-                # Questo cattura errori se i dati dentro una cella sono malformati (es. testo in campo numerico)
-                pass
+                # Cella malformata (es. testo in un campo numerico): il pagamento si salta, ma si dice
+                print(f"ATTENZIONE: pagamento {year_str} del socio {socio_id} non importato: {e}")
         
         processed_count += 1
 

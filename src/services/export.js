@@ -1456,6 +1456,21 @@ export async function exportSettingsToJson() {
   }
 }
 
+/** Le chiavi della tabella impostazioni scritte dall'app (un test le confronta col codice). */
+export const CHIAVI_IMPOSTAZIONI = [
+  'cardBackground',
+  'cardHeight',
+  'cardTemplatePDF',
+  'cardWidth',
+  'defaultCity',
+  'defaultQuota',
+  'defined_groups',
+  'newMemberQuota',
+  'quotePerAnno',
+  'receiptsPerBlock',
+  'tesserePerFoglio',
+]
+
 /**
  * Import settings from a JSON file object
  * @param {File} file - The JSON file
@@ -1467,7 +1482,9 @@ export async function importSettingsFromJson(file) {
     reader.onload = async (e) => {
       try {
         const json = JSON.parse(e.target.result)
-        const keys = Object.keys(json)
+        // Solo le impostazioni dell'app: un altro file .json non ne ha nessuna
+        const keys = Object.keys(json || {}).filter((k) => CHIAVI_IMPOSTAZIONI.includes(k))
+        if (keys.length === 0) throw new Error('nessuna impostazione nel file')
 
         // Update settings in transaction
         await db.transaction('rw', db.settings, async () => {

@@ -157,7 +157,7 @@ describe('controlli dati (Cioti, 10 novembre 2026)', () => {
         socio(1, { data_prima_iscrizione: 2026 }), // adulto creato senza ricevuta
         socio(2, { data_prima_iscrizione: 2026 }), // adulto che ha pagato
         socio(3, { data_nascita: '2010-04-02', data_prima_iscrizione: 2020 }), // iscritto da minorenne
-        socio(4, { data_prima_iscrizione: 2027 }), // nel futuro: ha gia' il suo avviso
+        socio(4, { data_prima_iscrizione: 2028 }), // nel futuro: ha gia' il suo avviso
         socio(5, { data_prima_iscrizione: null }), // senza anno: ha gia' il suo avviso
         socio(6, { data_prima_iscrizione: 2024 }), // ultimo anno ancora recuperabile
         socio(7, { data_prima_iscrizione: 2023 }), // 4 anni scoperti: gia' da reiscrivere
@@ -170,7 +170,7 @@ describe('controlli dati (Cioti, 10 novembre 2026)', () => {
     ])
     expect(p[2]).toBeUndefined()
     expect(p[3]).toBeUndefined()
-    expect(p[4]).toEqual(['Iscrizione nel futuro (2027)'])
+    expect(p[4]).toEqual(['Iscrizione nel futuro (2028)'])
     expect(p[5]).toEqual(['Senza anno di iscrizione e senza pagamenti'])
     expect(p[6]).toEqual([
       "Iscritto dal 2024 ma nessuna ricevuta registrata: al primo pagamento paga anche l'iscrizione",
@@ -184,5 +184,13 @@ describe('controlli dati (Cioti, 10 novembre 2026)', () => {
       calculatePaymentStatus({ ...adulto, data_prima_iscrizione: 2023 }, [], 2026).daReiscrivere,
     ).toBe(true)
     expect(p[7]).toBeUndefined()
+  })
+
+  it("iscritto a dicembre per l'anno dopo: nessun avviso; nato nel futuro: avviso", () => {
+    expect(problemi([socio(1, { data_prima_iscrizione: 2027 })], [pag(1, 2027, 30)])[1]).toBe(
+      undefined,
+    )
+    const r = controllaDati([socio(1, { data_nascita: '2062-05-15' })], [], 2026)
+    expect(r.summary.invalid_dob).toBe(1)
   })
 })

@@ -12,6 +12,9 @@ const {
   getRecentActivity,
   getQuotePerAnno,
   saveQuotePerAnno,
+  addBlocchetto,
+  addTesseramento,
+  renameGroup,
 } = await import('../db.js')
 
 // Solo dati inventati
@@ -35,7 +38,7 @@ describe('Ultime modifiche della Home: le modifiche dalla scheda del socio', () 
     expect(await db.tesseramenti.get('p1')).toBeUndefined()
     const [ultima] = await getRecentActivity(1)
     expect(ultima.type).toBe('delete')
-    expect(ultima.description).toBe('Cancellato pagamento 2024')
+    expect(ultima.description).toBe('Cancellato pagamento 2024 di Prova Mario')
   })
 
   it("un pagamento gia' eliminato non si elimina due volte in silenzio", async () => {
@@ -56,5 +59,17 @@ describe('Ultime modifiche della Home: le modifiche dalla scheda del socio', () 
     await saveQuotePerAnno(tabella)
     const [ultima] = await getRecentActivity(1)
     expect(ultima.description).toBe('Quote per anno modificate')
+  })
+
+  it('pagamenti, blocchetti e manicchie si leggono con il loro nome', async () => {
+    await addTesseramento({ id_socio: 1, anno: 2026, quota_pagata: 10 })
+    await addBlocchetto({ numero_blocchetto: 7, assegnato_a: 'Anna' })
+    await db.soci.update(1, { gruppo_appartenenza: 'INTERNA' })
+    expect(await renameGroup('INTERNA', 'Interna')).toBe(1)
+    expect((await getRecentActivity(3)).map((m) => m.description)).toEqual([
+      'Rinominata manicchia: INTERNA in Interna',
+      'Assegnato blocchetto 7',
+      'Registrato pagamento 2026 di Prova Mario',
+    ])
   })
 })

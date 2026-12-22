@@ -162,7 +162,7 @@ describe('registro delle modifiche', () => {
     expect(voce.old_data.quota_pagata).toBe(10)
     expect(voce.new_data.quota_pagata).toBe(25)
     const [ultima] = await getRecentActivity(1)
-    expect(ultima.description).toBe('Modificata quota 2025')
+    expect(ultima.description).toBe('Modificata quota 2025 di Prova Mario')
   })
 
   it('una quota riscritta uguale non riempie il registro', async () => {

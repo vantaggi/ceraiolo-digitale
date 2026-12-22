@@ -38,6 +38,11 @@ describe('copia dei dati prima di "Cancella tutto"', () => {
     finti.performBackup.mockResolvedValue(true)
     expect(await copiaPrimaDiCancellare()).toBe('cartella')
     expect(scaricati).toEqual([])
+    // Con un nome suo: nella copia del giorno il backup automatico la riscriverebbe
+    expect(finti.performBackup).toHaveBeenCalledWith(
+      true,
+      expect.stringMatching(/^ceraiolo_prima_della_cancellazione_\d{4}-\d\d-\d\d_[\d-]+\.sqlite$/),
+    )
   })
 
   it('senza cartella (o scrittura fallita) scarica un solo file', async () => {

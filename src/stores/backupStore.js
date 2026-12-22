@@ -6,6 +6,8 @@ export const useBackupStore = defineStore('backup', () => {
   const isAuthorized = ref(false)
   // C'e' una cartella salvata (anche se il browser ha ritirato il permesso)
   const hasDirectory = ref(false)
+  // L'ultimo tentativo non e' riuscito (chiavetta tolta, disco pieno): si vede nell'intestazione
+  const backupFallito = ref(false)
   const lastBackup = ref(localStorage.getItem('lastBackup') || null)
   const autoBackupEnabled = ref(localStorage.getItem('autoBackupEnabled') === 'true')
   const backupPath = ref(localStorage.getItem('backupPath') || 'Non selezionato')
@@ -17,6 +19,7 @@ export const useBackupStore = defineStore('backup', () => {
     await set(DB_HANDLE_KEY, handle)
     isAuthorized.value = true
     hasDirectory.value = true
+    backupFallito.value = false
     backupPath.value = handle.name
     localStorage.setItem('backupPath', handle.name)
   }
@@ -38,6 +41,7 @@ export const useBackupStore = defineStore('backup', () => {
   const updateLastBackup = (timestamp) => {
     lastBackup.value = timestamp
     localStorage.setItem('lastBackup', timestamp)
+    backupFallito.value = false
   }
 
   const toggleAutoBackup = (enabled) => {
@@ -48,6 +52,7 @@ export const useBackupStore = defineStore('backup', () => {
   return {
     isAuthorized,
     hasDirectory,
+    backupFallito,
     lastBackup,
     autoBackupEnabled,
     backupPath,

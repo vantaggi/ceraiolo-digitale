@@ -15,7 +15,7 @@ vi.mock('@/services/db', () => ({
   addTesseramenti: vi.fn(),
   applyFiltersAndSearch: async () => [SOCIO],
   getAnniPagatiDiSoci: async () => new Map(),
-  getRecentActivity: async () => [],
+  getRecentActivity: vi.fn(async () => []),
   getUniqueGroups: async () => [],
 }))
 vi.mock('@/services/export', () => ({
@@ -29,7 +29,7 @@ vi.mock('vue-router', () => ({
 }))
 vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 
-const { addTesseramenti } = await import('@/services/db')
+const { addTesseramenti, getRecentActivity } = await import('@/services/db')
 const { default: HomeView } = await import('../HomeView.vue')
 
 const aggiorna = vi.fn()
@@ -84,5 +84,20 @@ describe('Home: ricerca e pagamento', () => {
     await flushPromises()
     expect(addTesseramenti).toHaveBeenCalledTimes(1)
     expect(aggiorna).toHaveBeenCalledTimes(1)
+  })
+
+  it("le modifiche di oggi mostrano l'ora, quelle di prima anche il giorno", async () => {
+    const oggi = new Date()
+    oggi.setHours(9, 5)
+    const voce = (id, ora) => ({ id, type: 'soci', description: `M${id}`, timestamp: ora })
+    getRecentActivity.mockResolvedValueOnce([
+      voce(2, oggi.getTime()),
+      voce(1, new Date(2025, 11, 3, 18, 40).getTime()),
+    ])
+    const wrapper = await monta()
+    expect(wrapper.findAll('.activity-time').map((e) => e.text())).toEqual([
+      '09:05',
+      '03/12, 18:40',
+    ])
   })
 })

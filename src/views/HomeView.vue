@@ -259,7 +259,9 @@ const loadActivityLogs = async () => {
 
 const formatActivityTime = (ts) => {
   const date = new Date(ts)
-  return date.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+  const ora = date.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+  if (date.toDateString() === new Date().toDateString()) return ora
+  return `${date.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}, ${ora}`
 }
 
 // Stato della quota di chi e' in elenco (risultati e ultimi aperti), letto in una volta

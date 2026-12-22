@@ -1,9 +1,21 @@
 import { useBackupStore } from '@/stores/backupStore'
-import { exportDatabaseToSqlite } from '@/services/db'
+import { exportDatabaseToSqlite, isDatabaseEmpty } from '@/services/db'
+import { giornoLocale } from '@/utils/data'
 import { useToast } from 'vue-toastification'
 
 let backupDebounceTimer = null
 const DEBOUNCE_MS = 5000 // Wait 5 seconds after last change before backing up
+// Solo le cartelle del backup automatico: una "backup_foto" dell'utente non si tocca
+const CARTELLA_DEL_GIORNO = /^backup_\d{4}-\d{2}-\d{2}$/
+// Segno che resta se l'app si chiude prima che la copia sia scritta
+const DA_FARE = 'backupDaFare'
+
+const scriviFile = async (cartella, nome, blob) => {
+  const file = await cartella.getFileHandle(nome, { create: true })
+  const writable = await file.createWritable()
+  await writable.write(blob)
+  await writable.close()
+}
 
 export const backupService = {
   async initialize() {
@@ -19,6 +31,8 @@ export const backupService = {
       const perm = await handle.queryPermission({ mode: 'readwrite' })
       if (perm === 'granted') {
         store.isAuthorized = true
+        // Modifiche fatte subito prima di chiudere l'app: la copia si fa adesso
+        if (store.autoBackupEnabled && localStorage.getItem(DA_FARE)) await this.performBackup()
       } else {
         store.isAuthorized = false
       }
@@ -37,7 +51,7 @@ export const backupService = {
     }
 
     try {
-      const handle = await window.showDirectoryPicker()
+      const handle = await window.showDirectoryPicker({ mode: 'readwrite' })
       if (handle) {
         await store.setDirectoryHandle(handle)
         return true
@@ -51,7 +65,14 @@ export const backupService = {
     return false
   },
 
-  async performBackup(manual = false) {
+  /**
+   * Scrive la copia nella cartella dei backup.
+   * @param {boolean} [manual] - chiesta con un clic: gli errori si dicono con un avviso
+   * @param {string|null} [nomeFile] - copia con un nome suo, fuori dalle cartelle dei giorni:
+   *   il backup automatico non la riscrive e la pulizia non la cancella
+   * @returns {Promise<boolean>} true se la copia e' scritta
+   */
+  async performBackup(manual = false, nomeFile = null) {
     const store = useBackupStore()
     const toast = useToast()
 
@@ -75,46 +96,41 @@ export const backupService = {
     try {
       const rootHandle = await store.getDirectoryHandle()
 
-      // 1. Get/Create Daily Folder (YYYY-MM-DD for better sorting)
-      const now = new Date()
-      // Use YYYY-MM-DD for easier sorting
-      const year = now.getFullYear()
-      const month = String(now.getMonth() + 1).padStart(2, '0')
-      const day = String(now.getDate()).padStart(2, '0')
-      const folderName = `backup_${year}-${month}-${day}`
+      // Un archivio senza soci (appena cancellato) non sostituisce la copia del giorno
+      if (!manual && !nomeFile && (await isDatabaseEmpty())) {
+        localStorage.removeItem(DA_FARE)
+        return true
+      }
 
+      // Tolto prima di leggere i dati: una modifica fatta durante la copia lo rimette
+      localStorage.removeItem(DA_FARE)
+      const folderName = `backup_${giornoLocale()}`
+      const percorso = nomeFile || `${folderName}/ceraiolo_backup.sqlite`
       try {
-        const dayFolder = await rootHandle.getDirectoryHandle(folderName, { create: true })
-
-        // 2. Generate Export Blob
-        // We use the existing export logic which returns a blob
         const exportResult = await exportDatabaseToSqlite()
         if (!exportResult.success) throw new Error(exportResult.error)
 
-        // 3. Write File (database.sqlite) - Overwrite
-        const fileHandle = await dayFolder.getFileHandle('ceraiolo_backup.sqlite', { create: true })
-        const writable = await fileHandle.createWritable()
-        await writable.write(exportResult.blob)
-        await writable.close()
-
-        // 4. Update Metadata
+        const cartella = nomeFile
+          ? rootHandle
+          : await rootHandle.getDirectoryHandle(folderName, { create: true })
+        await scriviFile(cartella, nomeFile || 'ceraiolo_backup.sqlite', exportResult.blob)
         store.updateLastBackup(new Date().toISOString())
 
-        if (manual) {
-          toast.success(`Backup completato in: ${folderName}/ceraiolo_backup.sqlite`)
-        } else {
-          console.log('Auto-backup completed successfully to', folderName)
-        }
+        if (manual) toast.success(`Backup completato in: ${percorso}`)
       } catch (err) {
-        throw new Error(`Impossibile scrivere nella cartella di backup: ${err.message}`)
+        localStorage.setItem(DA_FARE, '1')
+        throw new Error(`Impossibile scrivere nella cartella di backup: ${err.message}`, {
+          cause: err,
+        })
       }
+      if (nomeFile) return true
 
       // 5. RETENTION POLICY: Keep last 3 folders
       try {
         const dirIterator = rootHandle.values()
         const backupDirs = []
         for await (const entry of dirIterator) {
-          if (entry.kind === 'directory' && entry.name.startsWith('backup_')) {
+          if (entry.kind === 'directory' && CARTELLA_DEL_GIORNO.test(entry.name)) {
             backupDirs.push(entry.name)
           }
         }
@@ -144,10 +160,10 @@ export const backupService = {
       console.error('Backup failed:', error)
       if (manual) toast.error(`Backup fallito: ${error.message}`)
 
-      // If permission is gone, reset auth state
-      if (error.name === 'NotAllowedError' || error.name === 'NotFoundError') {
-        store.isAuthorized = false
-      }
+      // Si vede nell'intestazione, e alla prossima modifica si riprova. Solo se manca il
+      // permesso serve un clic ("Riattiva backup")
+      store.backupFallito = true
+      if ((error.cause || error).name === 'NotAllowedError') store.isAuthorized = false
       return false
     }
   },
@@ -167,7 +183,9 @@ export const backupService = {
   // Called by DB hooks
   notifyChange() {
     const store = useBackupStore()
-    if (!store.autoBackupEnabled || !store.isAuthorized) return
+    if (!store.autoBackupEnabled) return
+    localStorage.setItem(DA_FARE, '1')
+    if (!store.isAuthorized) return
 
     if (backupDebounceTimer) clearTimeout(backupDebounceTimer)
 
