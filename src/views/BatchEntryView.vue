@@ -752,6 +752,7 @@ const clearSearch = () => {
   ricercaInCorso = null // una ricerca ancora in volo non rimette i suoi risultati
   searchQuery.value = ''
   risultati.value = []
+  testoRisultati = '' // riscrivendo lo stesso nome i risultati non ci sono ancora
   selezionato.value = -1
   cercato.value = false
   chiudiOfferta()
@@ -818,6 +819,7 @@ const debouncedSearch = () => {
     searchTimeout = null
     ricercaInCorso = null
     risultati.value = []
+    testoRisultati = ''
     selezionato.value = -1
     showNewSocioForm.value = false
     return

@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 
 // Solo dati inventati
 const SOCIO = { id: 1, cognome: 'Rossi', nome: 'Mario' }
+const indirizzo = vi.hoisted(() => ({ query: {} }))
 vi.mock('@/services/db', () => ({
   db: {
     soci: {
@@ -23,7 +24,7 @@ vi.mock('@/services/export', () => ({
   generateSingleCardPDF: vi.fn(),
 }))
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ query: {} }),
+  useRoute: () => ({ query: indirizzo.query }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   RouterLink: { template: '<a><slot /></a>' },
 }))
@@ -54,6 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   sessionStorage.clear()
   localStorage.clear()
+  indirizzo.query = {}
 })
 afterEach(() => {
   document.body.innerHTML = ''
@@ -84,5 +86,16 @@ describe('Home: ricerca e pagamento', () => {
     await flushPromises()
     expect(addTesseramenti).toHaveBeenCalledTimes(1)
     expect(aggiorna).toHaveBeenCalledTimes(1)
+  })
+
+  it("Ctrl+K da un'altra pagina: quello che si scrive subito non si perde", async () => {
+    indirizzo.query = { action: 'search' }
+    const wrapper = await monta()
+    const campo = wrapper.get('#cerca-socio')
+    await campo.setValue('v')
+    campo.element.setSelectionRange(1, 1)
+    await new Promise((r) => setTimeout(r, 130))
+    expect(document.activeElement).toBe(campo.element)
+    expect([campo.element.selectionStart, campo.element.selectionEnd]).toEqual([1, 1])
   })
 })
