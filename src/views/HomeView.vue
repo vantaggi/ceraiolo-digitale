@@ -120,7 +120,7 @@
             />
           </section>
 
-          <AndamentoTesseramento />
+          <AndamentoTesseramento ref="andamento" />
         </div>
 
         <aside class="activity-sidebar" aria-labelledby="titolo-modifiche">
@@ -148,6 +148,7 @@
         :socio-id="String(socioDaPagare.id)"
         :years-to-pay="[currentYear]"
         :anno-riferimento="currentYear"
+        :salvataggio="salvataggioInCorso"
         @payments-saved="salvaPagamento"
         @close="socioDaPagare = null"
       />
@@ -162,7 +163,7 @@ import { useToast } from 'vue-toastification'
 import {
   db,
   getAllSociWithTesseramenti,
-  addTesseramento,
+  addTesseramenti,
   getRecentActivity,
   applyFiltersAndSearch,
   getAnniPagatiDiSoci,
@@ -203,8 +204,15 @@ const route = useRoute()
 const router = useRouter()
 
 // Handlers
+/** Fuoco sulla ricerca con il testo selezionato: si scrive sopra a quella ricordata. */
+const vaiAllaRicerca = () => {
+  searchInput.value?.focus()
+  searchInput.value?.select()
+}
+
 const checkSearchFocus = () => {
   if (route.query.action === 'search') {
+    // Solo il fuoco: selezionando adesso si cancellerebbe una lettera gia' scritta
     setTimeout(() => searchInput.value?.focus(), 100)
     router.replace({ query: {} })
   }
@@ -213,7 +221,7 @@ const checkSearchFocus = () => {
 const handleKeydown = (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
     e.preventDefault()
-    if (searchInput.value) searchInput.value.focus()
+    vaiAllaRicerca()
   }
 }
 
@@ -271,7 +279,7 @@ onMounted(async () => {
   loadStats()
   loadActivityLogs()
   getUniqueGroups().then((g) => (manicchie.value = g))
-  searchInput.value?.focus()
+  vaiAllaRicerca()
   window.addEventListener('keydown', handleKeydown)
   await loadRecentMembers()
   caricaAnniPagati()
@@ -413,27 +421,25 @@ const apriPagamento = (socio) => {
   socioDaPagare.value = socio
 }
 
+const andamento = ref(null)
+const salvataggioInCorso = ref(false)
 const salvaPagamento = async ({ details, years, socioId }) => {
+  if (salvataggioInCorso.value) return
+  salvataggioInCorso.value = true
   try {
-    for (const anno of years) {
-      await addTesseramento({
-        id_socio: socioId,
-        anno,
-        quota_pagata: details.quota_pagata,
-        data_pagamento: details.data_pagamento,
-        numero_ricevuta: details.numero_ricevuta,
-        numero_blocchetto: details.numero_blocchetto,
-      })
-    }
+    await addTesseramenti({ ...details, id_socio: socioId }, years)
     toast.success(`Pagamento registrato per ${socioDaPagare.value.cognome} ${socioDaPagare.value.nome}`)
     socioDaPagare.value = null
     loadStats()
     loadActivityLogs()
+    andamento.value?.aggiorna()
     if (hasSearchCriteria.value) await cerca()
     else await caricaAnniPagati()
   } catch (e) {
     console.error('Errore salvataggio pagamento:', e)
     toast.error('Pagamento non registrato: ' + e.message)
+  } finally {
+    salvataggioInCorso.value = false
   }
 }
 </script>

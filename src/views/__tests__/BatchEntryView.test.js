@@ -46,6 +46,14 @@ const SOCI = [
 ]
 const PAGATI_PRIMA = { 2: [2023, 2024, 2025], 3: [2023, 2024], 4: [2025, 2026] }
 let salvati = []
+// Promesse da sciogliere nel test, per fermare a meta' una ricerca o un salvataggio
+let attesaRicerca = null
+let attesaSalvataggio = null
+const inSospeso = () => {
+  let sciogli
+  const promessa = new Promise((r) => (sciogli = r))
+  return { promessa, sciogli }
+}
 
 const anniDi = (id) => [
   ...(PAGATI_PRIMA[id] || []),
@@ -54,11 +62,17 @@ const anniDi = (id) => [
 
 vi.mock('@/services/db', () => ({
   db: { open: async () => {}, soci: { toArray: async () => SOCI } },
-  searchSoci: async (testo) =>
-    SOCI.filter((s) => `${s.cognome} ${s.nome}`.toLowerCase().includes(testo.toLowerCase())),
+  searchSoci: async (testo) => {
+    const trovati = SOCI.filter((s) =>
+      `${s.cognome} ${s.nome}`.toLowerCase().includes(testo.toLowerCase()),
+    )
+    if (attesaRicerca) await attesaRicerca
+    return trovati
+  },
   getAnniPagatiDiSoci: async (ids) => new Map(ids.map((id) => [Number(id), anniDi(Number(id))])),
   findExistingPaymentYear: async (id, anni) => anni.find((a) => anniDi(id).includes(a)) ?? null,
   addTesseramento: async (dati) => {
+    if (attesaSalvataggio) await attesaSalvataggio
     salvati.push(dati)
   },
   // id del pagamento = posizione in salvati + 1
@@ -71,7 +85,10 @@ vi.mock('@/services/db', () => ({
   getQuotePerAnno: async () =>
     (await import('@/utils/payment')).quotePredefinite({ quotaOrdinaria: 10, quotaNuovi: 25 }),
   getUniqueGroups: async () => [],
-  addSocio: async () => 99,
+  addSocioConPagamento: async (_socio, pagamento) => {
+    salvati.push({ ...pagamento, id_socio: 99 })
+    return 99
+  },
   addCustomGroup: async () => {},
   deleteTesseramentiByReceipt: async () => 0,
 }))
@@ -105,6 +122,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-10-31T10:00:00'))
   localStorage.clear()
   salvati = []
+  attesaRicerca = null
+  attesaSalvataggio = null
 })
 
 afterEach(() => {
@@ -394,5 +413,114 @@ describe('Registra ricevute: tastiera', () => {
     const wrapper = await monta()
     expect(wrapper.text()).not.toContain('Turbo')
     expect(wrapper.findComponent({ name: 'AddPaymentModal' }).exists()).toBe(false)
+  })
+})
+
+describe('Registra ricevute: la quota va alla persona, alla ricevuta e alla data giuste', () => {
+  it("riscritto lo stesso nome, Invio durante la ricerca non va perso in silenzio", async () => {
+    const wrapper = await monta()
+    const campo = wrapper.get('#cerca-socio')
+    await campo.setValue('verdi')
+    await new Promise((r) => setTimeout(r, 200))
+    await campo.trigger('keydown', { key: 'Escape' })
+
+    const { promessa, sciogli } = inSospeso()
+    attesaRicerca = promessa
+    await campo.setValue('verdi')
+    await new Promise((r) => setTimeout(r, 200))
+    await campo.trigger('keydown', { key: 'Enter' })
+    sciogli()
+    await flushPromises()
+    expect(salvati).toEqual([])
+    expect(esito(wrapper)).toBe('Controlla il nome e premi di nuovo Invio.')
+  })
+
+  it('Invio mentre la ricerca nuova e\' in corso non registra il socio di prima', async () => {
+    const wrapper = await monta()
+    const campo = wrapper.get('#cerca-socio')
+    await campo.setValue('rossi')
+    await campo.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Rossi Mario')
+
+    // Si continua a scrivere: la ricerca nuova parte (150 ms) ma non e' ancora finita
+    const { promessa, sciogli } = inSospeso()
+    attesaRicerca = promessa
+    await campo.setValue('verdi')
+    await new Promise((r) => setTimeout(r, 200))
+    await campo.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(salvati).toEqual([])
+
+    sciogli()
+    await flushPromises()
+    expect(salvati).toEqual([])
+    expect(wrapper.text()).toContain('Verdi Giulia')
+    expect(esito(wrapper)).toBe('Controlla il nome e premi di nuovo Invio.')
+  })
+
+  it('una ricerca svuotata con Esc non rimette i suoi risultati', async () => {
+    const wrapper = await monta()
+    const campo = wrapper.get('#cerca-socio')
+    const { promessa, sciogli } = inSospeso()
+    attesaRicerca = promessa
+    await campo.setValue('rossi')
+    await campo.trigger('keydown', { key: 'Enter' })
+    await campo.trigger('keydown', { key: 'Escape' })
+    sciogli()
+    await flushPromises()
+    expect(wrapper.findAll('.risultato')).toHaveLength(0)
+  })
+
+  it('sulla stessa ricevuta si registrano il 2026 e poi il 2027', async () => {
+    const wrapper = await monta()
+    await cercaERegistra(wrapper, 'rossi')
+    await wrapper.get('#anno-riferimento').setValue(2027)
+    await cercaERegistra(wrapper, 'rossi')
+    expect(salvati.map((p) => [p.anno, p.numero_ricevuta])).toEqual([
+      [2026, 1],
+      [2027, 1],
+    ])
+    // Lo stesso anno due volte no
+    await cercaERegistra(wrapper, 'rossi')
+    expect(salvati).toHaveLength(2)
+    expect(esito(wrapper)).toBe('Rossi Mario è già su questa ricevuta.')
+  })
+
+  it("Ctrl+Invio durante il salvataggio non sposta la quota sulla ricevuta dopo", async () => {
+    const wrapper = await monta()
+    const campo = wrapper.get('#cerca-socio')
+    await campo.setValue('rossi')
+    await campo.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    // Fermo prima del salvataggio: Invio e subito Ctrl+Invio
+    campo.trigger('keydown', { key: 'Enter' })
+    campo.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await flushPromises()
+    expect(salvati.map((p) => p.numero_ricevuta)).toEqual([1])
+    expect(wrapper.get('.ricevuta__titolo').text()).toBe('Ricevuta 2')
+    expect(wrapper.find('.ricevuta__righe').exists()).toBe(false)
+  })
+
+  it('cambiare ricevuta non butta via il modulo del nuovo socio', async () => {
+    const wrapper = await monta()
+    await wrapper.get('.cerca__nuovo').trigger('click')
+    await wrapper.get('#nuovo-socio-incassi-cognome').setValue('Zeta')
+    await wrapper.get('[aria-label="Ricevuta successiva"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.ricevuta__titolo').text()).toBe('Ricevuta 2')
+    expect(wrapper.get('#nuovo-socio-incassi-cognome').element.value).toBe('Zeta')
+  })
+
+  it.each([
+    ['#data-pagamento', '0026-10-31', "controlla l'anno"],
+    ['#data-pagamento', '2026-11-01', 'nel futuro'],
+    ['#anno-riferimento', 226, 'scrivilo per intero'],
+  ])('%s con %s: lo dice e Invio non registra', async (campo, valore, messaggio) => {
+    const wrapper = await monta()
+    await wrapper.get(campo).setValue(valore)
+    await cercaERegistra(wrapper, 'verdi')
+    expect(salvati).toEqual([])
+    expect(wrapper.get('.sessione__errore').text()).toContain(messaggio)
   })
 })

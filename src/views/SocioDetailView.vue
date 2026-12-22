@@ -289,6 +289,7 @@
         :socio-id="socio?.id?.toString()"
         :years-to-pay="paymentYearToAdd ? [paymentYearToAdd] : []"
         :anno-riferimento="paymentYearToAdd || annoCorrente"
+        :salvataggio="salvataggioInCorso"
         @payments-saved="handlePaymentSaved"
         @close="closeAddPaymentModal"
       />
@@ -305,13 +306,13 @@
 
 <script setup>
 import { ref, computed, nextTick, onMounted, watch, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { useRoute, useRouter, RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { useToast } from 'vue-toastification'
-import { askConfirm } from '@/composables/useDialog'
+import { askConfirm, dialogState } from '@/composables/useDialog'
 import {
   getSocioById,
   getTesseramentiBySocioId,
-  addTesseramento,
+  addTesseramenti,
   deleteSocio,
   deleteTesseramento,
   updateSocio,
@@ -332,6 +333,7 @@ import { annoIscrizione } from '@/utils/iscrizione'
 import { euro } from '@/utils/registrazione'
 import { datiDaSalvare, isDeceduto } from '@/utils/socio'
 import { SENZA_MANICCHIA } from '@/utils/aventiDiritto'
+import { giornoLocale } from '@/utils/data'
 import BaseButton from '@/components/base/BaseButton.vue'
 import ListRows from '@/components/base/ListRows.vue'
 import AddPaymentModal from '@/components/AddPaymentModal.vue'
@@ -367,7 +369,7 @@ const annoCorrente = new Date().getFullYear()
 const deceduto = computed(() => isDeceduto(socio.value))
 // Per un deceduto nessun "Paga": non rinnovera'
 const annoProposto = computed(() =>
-  deceduto.value ? null : annoDaPagare(tesseramenti.value, annoCorrente),
+  deceduto.value ? null : annoDaPagare(tesseramenti.value, annoCorrente, socio.value),
 )
 const riepilogo = computed(() => riepilogoSocio(socio.value, tesseramenti.value, annoCorrente))
 const cronologia = computed(() => cronologiaSocio(socio.value, tesseramenti.value, annoCorrente))
@@ -524,6 +526,12 @@ const cancelEditQuota = () => {
 }
 
 const saveQuotaStatus = async (id_tesseramento) => {
+  if (saveQuotaLoading.value) return
+  // Vuoto o negativo: si resta nel campo. Lo 0 scritto apposta e' valido
+  if (String(editQuotaValue.value ?? '').trim() === '' || !(Number(editQuotaValue.value) >= 0)) {
+    toast.error("Quota non aggiornata: scrivi l'importo, da 0 in su.")
+    return
+  }
   try {
     saveQuotaLoading.value = true
     await updateTesseramentoQuota(id_tesseramento, Number(editQuotaValue.value))
@@ -643,7 +651,7 @@ const exportSocio = () => {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `socio_${socio.value.cognome}_${socio.value.nome}_${new Date().toISOString().split('T')[0]}.json`
+    a.download = `socio_${socio.value.cognome}_${socio.value.nome}_${giornoLocale()}.json`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
@@ -655,24 +663,20 @@ const exportSocio = () => {
 }
 
 // ---- Pagamenti ----
+const salvataggioInCorso = ref(false)
 const handlePaymentSaved = async ({ details, years, socioId }) => {
+  if (salvataggioInCorso.value) return
+  salvataggioInCorso.value = true
   try {
-    for (const year of years) {
-      await addTesseramento({
-        id_socio: socioId,
-        anno: year,
-        quota_pagata: details.quota_pagata,
-        data_pagamento: details.data_pagamento,
-        numero_ricevuta: details.numero_ricevuta,
-        numero_blocchetto: details.numero_blocchetto,
-      })
-    }
+    await addTesseramenti({ ...details, id_socio: socioId }, years)
     await loadSocioData()
     closeAddPaymentModal()
     toast.success('Pagamento registrato')
   } catch (err) {
     console.error('Errore salvataggio pagamento:', err)
     toast.error('Pagamento non registrato: ' + err.message)
+  } finally {
+    salvataggioInCorso.value = false
   }
 }
 
@@ -736,6 +740,20 @@ const handleBeforeUnload = (event) => {
   event.returnValue = ''
 }
 
+/** Dal menu, da "Socio dopo" o con Indietro: le modifiche non salvate non si perdono zitte. */
+const confermaUscita = async () => {
+  if (!modificheNonSalvate.value) return true
+  return askConfirm({
+    title: 'Uscire senza salvare?',
+    message: `Le modifiche all'anagrafica di ${socio.value.cognome} ${socio.value.nome} non sono salvate e andrebbero perse.`,
+    confirmLabel: 'Esci senza salvare',
+    cancelLabel: 'Resta sulla scheda',
+    danger: true,
+  })
+}
+onBeforeRouteLeave(confermaUscita)
+onBeforeRouteUpdate(confermaUscita)
+
 const handleKeydown = (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 's') {
     e.preventDefault()
@@ -749,7 +767,8 @@ const handleKeydown = (e) => {
   }
 
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
-  if (showAddPaymentModal.value || showDeleteConfirmModal.value || editMode.value) return
+  if (dialogState.open || showAddPaymentModal.value || showDeleteConfirmModal.value) return
+  if (editMode.value) return
 
   if (e.key === 'j' || e.key === 'ArrowRight') {
     if (nextSocioId.value) router.push('/socio/' + nextSocioId.value)

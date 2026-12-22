@@ -88,3 +88,11 @@ describe('ultimi soci aperti', () => {
     expect(leggiRecenti(s)).toEqual([7])
   })
 })
+
+it("la ricerca non guarda accenti e apostrofi, ne' scritti ne' cercati", () => {
+  const socio = { cognome: 'D’Angelo', nome: 'Nicolò' }
+  for (const searchTerm of ['nicolo', 'Nicolò', "NICOLO' d'angelo", 'dangelo']) {
+    expect(passaFiltri(socio, { searchTerm }, 2026)).toBe(true)
+  }
+  expect(passaFiltri(socio, { searchTerm: 'nicola' }, 2026)).toBe(false)
+})

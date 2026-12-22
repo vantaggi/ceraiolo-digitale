@@ -14,7 +14,7 @@
           class="sessione__input sessione__input--anno"
           :aria-invalid="!!sessionErrors.annoRiferimento"
           :min="currentYear"
-          :max="currentYear + 5"
+          :max="ULTIMO_ANNO"
         />
       </div>
       <div class="sessione__campo">
@@ -40,7 +40,8 @@
           type="date"
           class="sessione__input sessione__input--data"
           :aria-invalid="!!sessionErrors.dataPagamento"
-          :max="today"
+          :min="PRIMA_DATA_PAGAMENTO"
+          :max="giornoLocale()"
         />
       </div>
       <label class="sessione__suoni">
@@ -342,7 +343,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from
 import { useRoute } from 'vue-router'
 import {
   searchSoci,
-  addSocio,
+  addSocioConPagamento,
   addTesseramento,
   getUniqueGroups,
   addCustomGroup,
@@ -383,7 +384,12 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import RiquadroBlocchetto from '@/components/RiquadroBlocchetto.vue'
 import ModuloSocio from '@/components/ModuloSocio.vue'
 import { datiDaSalvare } from '@/utils/socio'
-import { dataItaliana } from '@/utils/data'
+import {
+  dataItaliana,
+  erroreDataPagamento,
+  giornoLocale,
+  PRIMA_DATA_PAGAMENTO,
+} from '@/utils/data'
 import { SCHEDE_INCASSI } from '@/router/sezioni'
 
 const searchInput = ref(null)
@@ -412,7 +418,7 @@ const sessioneSalvata = () => {
 const sessionData = reactive({
   annoRiferimento: new Date().getFullYear(),
   numeroBlocchetto: 1,
-  dataPagamento: new Date().toISOString().split('T')[0],
+  dataPagamento: giornoLocale(),
   ...sessioneSalvata(),
 })
 watch(sessionData, () => {
@@ -519,8 +525,10 @@ const suona = ({ tipo, da, a, durata }) => {
 const playSuccessSound = () => suona({ tipo: 'sine', da: 523.25, a: 1046.5, durata: 0.1 })
 const playErrorSound = () => suona({ tipo: 'sawtooth', da: 150, a: 100, durata: 0.2 })
 
-const today = new Date().toISOString().split('T')[0]
 const currentYear = new Date().getFullYear()
+// Anni di quota accettati: fuori di qui c'e' solo un anno scritto a meta'
+const PRIMO_ANNO = 1950
+const ULTIMO_ANNO = currentYear + 5
 
 const intervallo = computed(() =>
   intervalloBlocchetto(sessionData.numeroBlocchetto, config.value.receiptsPerBlock),
@@ -553,7 +561,10 @@ const proposte = computed(() =>
       anniPagati: r.anniPagati,
       anno: sessionData.annoRiferimento,
       quote: quote.value,
-      sullaRicevuta: currentReceipt.soci.some((s) => s.id === r.socio.id),
+      // Conta l'anno: sulla stessa ricevuta si possono pagare il 2026 e il 2027
+      sullaRicevuta: currentReceipt.soci.some(
+        (s) => s.id === r.socio.id && s.anniPagati.includes(sessionData.annoRiferimento),
+      ),
     }),
   ),
 )
@@ -569,11 +580,13 @@ const formatDate = (dateString) => dataItaliana(dateString)
 
 /** Soci della ricevuta in corso, dai pagamenti del blocchetto. */
 const aggiornaRicevuta = async () => {
+  const numero = currentReceipt.numero
   const soci = sociDellaRicevuta(pagamentiBlocco.value, currentReceipt.numero)
   const daCercare = soci.map((s) => s.id).filter((id) => !nomiSoci.has(id))
   if (daCercare.length > 0) {
     for (const [id, nome] of await getNomiSoci(daCercare)) nomiSoci.set(id, nome)
   }
+  if (numero !== currentReceipt.numero) return // nel frattempo si e' cambiata ricevuta
   // In ordine di cognome e nome: i pagamenti non dicono in che ordine sono stati scritti
   currentReceipt.soci = soci
     .map((s) => ({
@@ -622,9 +635,11 @@ const focusRicerca = () =>
 const vaiARicevuta = async (numero) => {
   currentReceipt.numero = numero
   esito.value = null
-  clearSearch()
+  // Il modulo del nuovo socio resta aperto con quello che si e' scritto
+  const moduloAperto = showNewSocioForm.value
+  if (!moduloAperto) clearSearch()
   await aggiornaRicevuta()
-  focusRicerca()
+  if (!moduloAperto) focusRicerca()
 }
 
 const blocchettoSuccessivo = () => {
@@ -639,12 +654,17 @@ const decrementReceipt = () => {
 }
 
 const validateSessionData = () => {
-  sessionErrors.annoRiferimento = !sessionData.annoRiferimento ? 'Anno obbligatorio' : ''
+  const anno = sessionData.annoRiferimento
+  sessionErrors.annoRiferimento = !anno
+    ? 'Anno obbligatorio'
+    : !Number.isInteger(anno) || anno < PRIMO_ANNO || anno > ULTIMO_ANNO
+      ? `Anno: scrivilo per intero, tra ${PRIMO_ANNO} e ${ULTIMO_ANNO}`
+      : ''
   sessionErrors.numeroBlocchetto =
     !sessionData.numeroBlocchetto || sessionData.numeroBlocchetto < 1
       ? 'Numero blocchetto valido obbligatorio'
       : ''
-  sessionErrors.dataPagamento = !sessionData.dataPagamento ? 'Data pagamento obbligatoria' : ''
+  sessionErrors.dataPagamento = erroreDataPagamento(sessionData.dataPagamento)
 }
 
 const loadGroups = async () => {
@@ -728,8 +748,11 @@ const handleGlobalKeydown = (e) => {
 
 const clearSearch = () => {
   clearTimeout(searchTimeout)
+  searchTimeout = null
+  ricercaInCorso = null // una ricerca ancora in volo non rimette i suoi risultati
   searchQuery.value = ''
   risultati.value = []
+  testoRisultati = '' // riscrivendo lo stesso nome i risultati non ci sono ancora
   selezionato.value = -1
   cercato.value = false
   chiudiOfferta()
@@ -786,12 +809,17 @@ const openNewSocioForm = async ({ daRicerca = false } = {}) => {
 
 let searchTimeout = null
 let ricercaInCorso = null
+// Il testo a cui si riferiscono i risultati mostrati
+let testoRisultati = ''
 const debouncedSearch = () => {
   clearTimeout(searchTimeout)
   cercato.value = false
   chiudiOfferta()
   if (searchQuery.value.trim().length < 2) {
+    searchTimeout = null
+    ricercaInCorso = null
     risultati.value = []
+    testoRisultati = ''
     selezionato.value = -1
     showNewSocioForm.value = false
     return
@@ -811,6 +839,7 @@ const performSearch = async () => {
     const anni = await getAnniPagatiDiSoci(soci.map((s) => s.id))
     if (corrente !== ricercaInCorso) return // nel frattempo si e' scritto altro
     chiudiOfferta()
+    testoRisultati = testo
     risultati.value = soci.map((socio) => ({ socio, anniPagati: anni.get(Number(socio.id)) || [] }))
     selezionato.value = risultati.value.length > 0 ? 0 : -1
     showNewSocioForm.value = false
@@ -844,12 +873,17 @@ const handleSearchKeydown = async (e) => {
   }
   if (e.key === 'Enter') {
     e.preventDefault()
-    if (searchTimeout) {
-      // Invio prima che la ricerca sia partita: si cerca subito e si mostrano i risultati,
-      // senza registrare un socio che non si e' ancora visto
+    if (searchTimeout || searchQuery.value.trim() !== testoRisultati) {
+      // Invio prima che la ricerca sia partita, o mentre e' in corso (i risultati a schermo
+      // sono ancora del testo di prima): si cerca subito e si mostrano i risultati, senza
+      // registrare un socio che non si e' ancora visto
       clearTimeout(searchTimeout)
       searchTimeout = null
       await performSearch()
+      // Un tasto non va mai perso in silenzio: si dice che serve un secondo Invio
+      if (risultati.value.length > 0 && cercato.value) {
+        esito.value = { testo: 'Controlla il nome e premi di nuovo Invio.', tono: 'neutro' }
+      }
       return
     }
     if (selezionato.value >= 0) await registraRisultato(selezionato.value)
@@ -877,6 +911,11 @@ const registraPagamento = async (socio, anno, quota) => {
     playErrorSound()
     return false
   }
+  // Numeri letti adesso: se durante il salvataggio si passa alla ricevuta dopo, la quota
+  // resta su quella in cui si e' premuto Invio
+  const ricevuta = currentReceipt.numero
+  const blocchetto = sessionData.numeroBlocchetto
+  const data = sessionData.dataPagamento
   isProcessing.value = true
   try {
     if (await findExistingPaymentYear(socio.id, [anno])) {
@@ -891,9 +930,9 @@ const registraPagamento = async (socio, anno, quota) => {
       id_socio: socio.id,
       anno,
       quota_pagata: quota,
-      data_pagamento: sessionData.dataPagamento,
-      numero_ricevuta: currentReceipt.numero,
-      numero_blocchetto: sessionData.numeroBlocchetto,
+      data_pagamento: data,
+      numero_ricevuta: ricevuta,
+      numero_blocchetto: blocchetto,
     })
     nomiSoci.set(socio.id, { cognome: socio.cognome, nome: socio.nome })
     // La scheda del socio rilegge i pagamenti
@@ -1095,13 +1134,11 @@ const saveNewSocio = async () => {
       await loadGroups()
     }
 
-    const socioId = await addSocio(socioData)
     // Regola in payment.js (quotaPerAnno), con la tabella delle quote per anno; una fascia
     // a offerta (per esempio i minorenni dal 2027) registra l'importo scritto nel modulo
     const quota =
       offerta ?? quotaPerAnno(socioData, [], sessionData.annoRiferimento, quote.value) ?? 0
-    await addTesseramento({
-      id_socio: socioId,
+    const socioId = await addSocioConPagamento(socioData, {
       anno: sessionData.annoRiferimento,
       quota_pagata: quota,
       data_pagamento: sessionData.dataPagamento,
@@ -1120,7 +1157,7 @@ const saveNewSocio = async () => {
     focusRicerca()
   } catch (error) {
     console.error('Errore creazione socio:', error)
-    esito.value = { testo: 'Non sono riuscito a salvare il nuovo socio.', tono: 'errore' }
+    esito.value = { testo: 'Non sono riuscito a salvare il nuovo socio: niente è stato registrato.', tono: 'errore' }
     playErrorSound()
   } finally {
     isProcessing.value = false

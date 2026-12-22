@@ -555,3 +555,14 @@ Lo stesso modulo e le stesse regole nei due punti: Soci › Nuovo socio e Incass
 - [ ] Senza premerlo: chiudi e riapri l'app, la versione nuova e' attiva
 
 **Risultato atteso**: dopo la prima apertura online l'app si apre e lavora senza internet, con gli stessi dati
+
+---
+
+## ✅ Test 30: Correzioni della revisione di dicembre 2026 (incassi e scheda)
+
+- [ ] Soci: "Paga" propone lo stesso importo della scheda del socio e mostra gli arretrati
+- [ ] Soci: dopo una ricerca, tornando dal menu il testo e' selezionato e scrivendo si sostituisce
+- [ ] "nicolo" trova Nicolò, in Soci e in Registra ricevute
+- [ ] Registra ricevute: Invio mentre si sta ancora scrivendo non registra il socio di prima
+- [ ] Registra ricevute: lo stesso socio sulla stessa ricevuta per il 2026 e poi per il 2027
+- [ ] Scheda, Modifica: cambiando pagina con modifiche non salvate l'app chiede prima di uscire

@@ -1,6 +1,8 @@
 // Regole del modulo "Nuovo socio": le usano sia la pagina Nuovo socio sia il
 // modulo dentro Incassi › Registra ricevute, cosi' le regole sono una sola.
 
+import { normalizzaTesto as normalizza } from './testo'
+
 /** Campi senza i quali un socio non si salva. La manicchia e' facoltativa. */
 export const CAMPI_OBBLIGATORI = ['cognome', 'nome', 'data_nascita', 'luogo_nascita']
 
@@ -89,10 +91,6 @@ export function datiDaSalvare(dati) {
     salvati.data_prima_iscrizione = prima
   return salvati
 }
-
-/** Nome confrontabile: minuscolo, senza accenti e senza spazi doppi. */
-const normalizza = (v) =>
-  testo(v).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ')
 
 /**
  * Soci gia' in archivio con lo stesso cognome e nome: prima chi ha anche la stessa
