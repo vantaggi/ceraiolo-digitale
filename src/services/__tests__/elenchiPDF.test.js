@@ -145,4 +145,12 @@ describe('PDF degli elenchi', () => {
     vi.setSystemTime(new Date(2026, 6, 2, 0, 30))
     expect(generatePDFFilename('elenco')).toBe('elenco_2026-07-02.pdf')
   })
+
+  it("una data in una colonna stretta e centrata resta intera", () => {
+    const doc = new jsPDF()
+    const testi = testiDi(doc)
+    const strette = Array.from({ length: 12 }, () => ({ text: 'Nascita', width: 22 }))
+    createPDFTable(doc, strette, [strette.map(() => '17/04/1951')], 40)
+    expect(testi.filter((t) => String(t) === '17/04/1951')).toHaveLength(12)
+  })
 })

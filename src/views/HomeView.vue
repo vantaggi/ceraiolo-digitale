@@ -336,12 +336,18 @@ const onSearch = () => {
 }
 
 const cerca = async () => {
-  searchResults.value = (await applyFiltersAndSearch(filters)).sort(confrontaNomi)
+  const questa = ricercaCorrente
+  const trovati = await applyFiltersAndSearch(filters)
+  if (questa !== ricercaCorrente) return // nel frattempo si e' scritto altro
+  searchResults.value = trovati.sort(confrontaNomi)
   await caricaAnniPagati()
 }
 
+// Cambia a ogni ricerca: quella di prima, se finisce dopo, non segna finita la nuova
+let ricercaCorrente = 0
 const performSearch = async () => {
   clearTimeout(searchTimeout)
+  const questa = ++ricercaCorrente
   if (!hasSearchCriteria.value) {
     searchResults.value = []
     isSearching.value = false
@@ -354,9 +360,9 @@ const performSearch = async () => {
       await cerca()
     } catch (error) {
       console.error('Search error:', error)
-      searchResults.value = []
+      if (questa === ricercaCorrente) searchResults.value = []
     } finally {
-      isSearching.value = false
+      if (questa === ricercaCorrente) isSearching.value = false
     }
   }, 300)
 }

@@ -377,4 +377,17 @@ describe('SocioDetailView: niente si perde o si registra per sbaglio', () => {
     freccia()
     expect(push).toHaveBeenCalledWith('/socio/2')
   })
+
+  it('Ctrl+K e Alt+Freccia non aprono il socio precedente', async () => {
+    localStorage.setItem('search_context_ids', '[2,1]')
+    socio = { id: 1, cognome: 'Alfa', nome: 'Anna', data_nascita: '1980-01-01' }
+    await monta()
+    const premi = (opzioni) =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { ...opzioni, bubbles: true }))
+    premi({ key: 'k', ctrlKey: true })
+    premi({ key: 'ArrowLeft', altKey: true })
+    expect(push).not.toHaveBeenCalled()
+    premi({ key: 'k' })
+    expect(push).toHaveBeenCalledWith('/socio/2')
+  })
 })

@@ -175,9 +175,9 @@ async function scollega(b) {
   const conferma = await askConfirm({
     title: `Scollegare l'assegnatario dal blocchetto ${b.numero}?`,
     message:
-      b.ricevute.length > 0
+      b.riepilogo.soci > 0
         ? "L'assegnazione viene tolta e il blocchetto resta nello storico. I pagamenti non cambiano."
-        : "Non ha ricevute registrate: tolta l'assegnazione, il blocchetto esce dall'elenco.",
+        : "Non ha pagamenti registrati: tolta l'assegnazione, il blocchetto esce dall'elenco.",
     confirmLabel: 'Scollega',
     danger: true,
   })

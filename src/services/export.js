@@ -234,8 +234,13 @@ export function createPDFTable(doc, headers, rows, startY, rowHeight = 7) {
       const text = perPDF(isObject ? cellValue.text : cellValue)
       const color = isObject ? cellValue.color : null
       const maxWidth = larghezze[i] - 3
-      // Una parola sola si spezza solo se uscirebbe dalla colonna
-      const limite = text.includes(' ') ? maxWidth : larghezze[i] - 1
+      // Una parola sola si spezza solo se uscirebbe da una colonna di testo (note, nomi): date
+      // ed eta', centrate in colonne strette, si leggono meglio intere
+      const limite = text.includes(' ')
+        ? maxWidth
+        : allineamento[i] === 'left'
+          ? larghezze[i] - 1
+          : Infinity
       const vaACapo = text.includes('\n') || doc.getTextWidth(text) > limite
       const lines = vaACapo ? doc.splitTextToSize(text, maxWidth).filter((l) => l !== '') : [text]
       return { lines, color }
@@ -591,7 +596,7 @@ const descriviTotali = (t) => {
   const parti = [`Sì: ${t.si}`, `Regolarizza: ${t.regolarizza}`]
   if (t.no > 0) parti.push(`No: ${t.no}`)
   if (t.quoteMancanti > 0) parti.push(`Quote da recuperare: ${t.quoteMancanti}`)
-  return parti.join('   ·   ')
+  return parti.join(' · ')
 }
 
 /**

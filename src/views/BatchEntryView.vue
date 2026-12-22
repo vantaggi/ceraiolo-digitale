@@ -384,6 +384,7 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import RiquadroBlocchetto from '@/components/RiquadroBlocchetto.vue'
 import ModuloSocio from '@/components/ModuloSocio.vue'
 import { datiDaSalvare } from '@/utils/socio'
+import { confrontaNomi } from '@/utils/testo'
 import {
   dataItaliana,
   erroreDataPagamento,
@@ -594,7 +595,7 @@ const aggiornaRicevuta = async () => {
       cognome: nomiSoci.get(s.id)?.cognome || '(socio non trovato)',
       nome: nomiSoci.get(s.id)?.nome || '',
     }))
-    .sort((a, b) => nomeDi(a).localeCompare(nomeDi(b), 'it'))
+    .sort(confrontaNomi)
 }
 
 /**
@@ -967,6 +968,7 @@ const registraRisultato = async (indice) => {
     return
   }
   chiudiOfferta()
+  const testoRegistrato = searchQuery.value
   if (!proposta.registra) {
     esito.value = { testo: proposta.messaggio, tono: 'neutro' }
     playErrorSound()
@@ -976,8 +978,16 @@ const registraRisultato = async (indice) => {
     if (proposta.arretrati.length > 0) {
       arretratiOfferti.set(r.socio.id, { socio: r.socio, anni: [...proposta.arretrati] })
     }
+    // Il nome dopo, gia' cominciato a scrivere durante il salvataggio, resta nel campo
+    const scritto = searchQuery.value
     clearSearch()
-    focusRicerca()
+    if (scritto === testoRegistrato) focusRicerca()
+    else {
+      searchQuery.value = scritto.startsWith(testoRegistrato)
+        ? scritto.slice(testoRegistrato.length)
+        : scritto
+      debouncedSearch()
+    }
   }
 }
 

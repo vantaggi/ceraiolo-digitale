@@ -755,19 +755,23 @@ onBeforeRouteLeave(confermaUscita)
 onBeforeRouteUpdate(confermaUscita)
 
 const handleKeydown = (e) => {
+  // Con una finestra aperta la scheda dietro non cambia
+  const finestra = dialogState.open || showAddPaymentModal.value || showDeleteConfirmModal.value
   if ((e.ctrlKey || e.metaKey) && e.key === 's') {
     e.preventDefault()
-    if (editMode.value) salvaModifiche()
+    if (editMode.value && !finestra) salvaModifiche()
     return
   }
   if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
     e.preventDefault()
-    apriModifica()
+    if (!finestra) apriModifica()
     return
   }
+  // Ctrl+K e' la ricerca e Alt+Freccia l'Indietro del browser, non il socio precedente
+  if (e.ctrlKey || e.metaKey || e.altKey) return
 
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
-  if (dialogState.open || showAddPaymentModal.value || showDeleteConfirmModal.value) return
+  if (finestra) return
   if (editMode.value) return
 
   if (e.key === 'j' || e.key === 'ArrowRight') {
