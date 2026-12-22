@@ -397,6 +397,57 @@ describe('Registra ricevute: tastiera', () => {
     expect(salvati).toEqual([])
   })
 
+  it("all'ultima ricevuta del blocchetto ci si ferma, con Ctrl+Invio, freccia e pulsante", async () => {
+    salvati = [{ id_socio: 2, anno: 2026, quota_pagata: 10, numero_ricevuta: 9, numero_blocchetto: 1 }]
+    const wrapper = await monta()
+    const titolo = () => wrapper.get('#ricevuta-titolo').text()
+    expect(titolo()).toBe('Ricevuta 10')
+    const campo = wrapper.get('#cerca-socio')
+    for (const avanti of [
+      () => campo.trigger('keydown', { key: 'Enter', ctrlKey: true }),
+      () => campo.trigger('keydown', { key: 'ArrowRight' }),
+      () => {
+        wrapper.get('.ricevuta__successiva').element.focus()
+        return wrapper.get('.ricevuta__successiva').trigger('click')
+      },
+    ]) {
+      await avanti()
+      await flushPromises()
+      expect(titolo()).toBe('Ricevuta 10')
+      expect(document.activeElement).toBe(campo.element)
+      expect(esito(wrapper)).toBe(
+        "Fine del blocchetto 1: la 10 è l'ultima ricevuta. Per continuare passa al blocchetto 2.",
+      )
+    }
+    // l'ultima ricevuta si puo' ancora registrare
+    await cercaERegistra(wrapper, 'nuovi')
+    expect(salvati.at(-1)).toMatchObject({ numero_ricevuta: 10, numero_blocchetto: 1 })
+    // passando al blocchetto dopo l'avviso se ne va
+    await campo.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await wrapper.get('#numero-blocchetto').setValue(2)
+    await flushPromises()
+    expect(esito(wrapper)).toBe('')
+  })
+
+  it("la fermata durante il salvataggio non e' coperta da \"Registrato\"", async () => {
+    salvati = [{ id_socio: 2, anno: 2026, quota_pagata: 10, numero_ricevuta: 9, numero_blocchetto: 1 }]
+    const wrapper = await monta()
+    const campo = wrapper.get('#cerca-socio')
+    await campo.setValue('nuovi')
+    await campo.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    const { promessa, sciogli } = inSospeso()
+    attesaSalvataggio = promessa
+    await campo.trigger('keydown', { key: 'Enter' })
+    await campo.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    sciogli()
+    await flushPromises()
+    expect(salvati.at(-1)).toMatchObject({ id_socio: 1, numero_ricevuta: 10 })
+    expect(esito(wrapper)).toBe(
+      "Registrato Nuovi Carlo, 2026, € 25,00. Fine del blocchetto 1: la 10 è l'ultima ricevuta. Per continuare passa al blocchetto 2.",
+    )
+  })
+
   it('Esc svuota la ricerca', async () => {
     const wrapper = await monta()
     const campo = wrapper.get('#cerca-socio')
@@ -538,5 +589,51 @@ describe('Registra ricevute: la quota va alla persona, alla ricevuta e alla data
     expect(salvati).toHaveLength(1)
     expect(campo.element.value).toBe('r')
     expect([campo.element.selectionStart, campo.element.selectionEnd]).toEqual([1, 1])
+  })
+})
+
+describe("Registra ricevute: anno e data al cambio d'anno", () => {
+  const SESSIONE = { annoRiferimento: 2026, numeroBlocchetto: 3, dataPagamento: '2026-12-15' }
+  const valori = (wrapper) =>
+    ['#anno-riferimento', '#data-pagamento', '#numero-blocchetto'].map(
+      (id) => wrapper.get(id).element.value,
+    )
+
+  it("nello stesso anno si ritrovano l'anno e la data dell'ultima volta", async () => {
+    vi.setSystemTime(new Date('2026-12-20T10:00:00'))
+    localStorage.setItem('incassi_sessione', JSON.stringify(SESSIONE))
+    expect(valori(await monta())).toEqual(['2026', '2026-12-15', '3'])
+  })
+
+  it.each([
+    ['salvata dalla versione di prima', SESSIONE],
+    ['salvata a dicembre', { ...SESSIONE, scrittaNel: 2026 }],
+  ])('a gennaio si riparte da oggi, il blocchetto resta (%s)', async (_caso, sessione) => {
+    vi.setSystemTime(new Date('2027-01-08T10:00:00'))
+    localStorage.setItem('incassi_sessione', JSON.stringify(sessione))
+    expect(valori(await monta())).toEqual(['2027', '2027-01-08', '3'])
+  })
+
+  it('a gennaio si registra il 2026 con la data di dicembre, e riaprendo la pagina restano', async () => {
+    vi.setSystemTime(new Date('2027-01-08T10:00:00'))
+    localStorage.setItem('incassi_sessione', JSON.stringify(SESSIONE))
+    const wrapper = await monta()
+    expect(Number(wrapper.get('#anno-riferimento').attributes('min'))).toBeLessThanOrEqual(2026)
+    await wrapper.get('#anno-riferimento').setValue(2026)
+    await wrapper.get('#data-pagamento').setValue('2026-12-15')
+    await cercaERegistra(wrapper, 'rossi')
+    expect(salvati).toMatchObject([{ id_socio: 2, anno: 2026, data_pagamento: '2026-12-15' }])
+    wrapper.unmount()
+    expect(valori(await monta())).toEqual(['2026', '2026-12-15', '3'])
+  })
+
+  it("pagina aperta da dicembre: cambiare solo il blocchetto non rinnova l'anno e la data", async () => {
+    vi.setSystemTime(new Date('2026-12-30T10:00:00'))
+    const wrapper = await monta()
+    vi.setSystemTime(new Date('2027-01-08T10:00:00'))
+    await wrapper.get('#numero-blocchetto').setValue(4)
+    await flushPromises()
+    wrapper.unmount()
+    expect(valori(await monta())).toEqual(['2027', '2027-01-08', '4'])
   })
 })

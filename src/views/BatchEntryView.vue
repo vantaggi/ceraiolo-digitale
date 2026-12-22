@@ -13,7 +13,7 @@
           type="number"
           class="sessione__input sessione__input--anno"
           :aria-invalid="!!sessionErrors.annoRiferimento"
-          :min="currentYear"
+          :min="PRIMO_ANNO"
           :max="ULTIMO_ANNO"
         />
       </div>
@@ -400,9 +400,20 @@ const ICONA_TONO = { ok: 'ok', attenzione: 'attenzione', errore: 'errore', neutr
 
 // Dati di sessione: si ricordano tra una visita e l'altra (solo comodita', nel browser)
 const CHIAVE_SESSIONE = 'incassi_sessione'
+/**
+ * Anno e data valgono finche' si resta nell'anno in cui sono stati scritti: a gennaio si
+ * riparte da oggi, senza trascinare quelli di dicembre. Chi a gennaio sceglie il 2026 per
+ * finire i blocchetti vecchi li ritrova, perche' li ha scritti nell'anno nuovo.
+ * Senza `scrittaNel` (sessioni salvate prima) decide l'anno della data delle ricevute.
+ */
 const sessioneSalvata = () => {
   try {
     const s = JSON.parse(localStorage.getItem(CHIAVE_SESSIONE) || '{}')
+    const scrittaNel = s.scrittaNel ?? Number(String(s.dataPagamento || '').slice(0, 4))
+    if (scrittaNel !== new Date().getFullYear()) {
+      delete s.annoRiferimento
+      delete s.dataPagamento
+    }
     return {
       ...(Number.isInteger(s.annoRiferimento) ? { annoRiferimento: s.annoRiferimento } : {}),
       ...(Number.isInteger(s.numeroBlocchetto) && s.numeroBlocchetto > 0
@@ -422,9 +433,15 @@ const sessionData = reactive({
   dataPagamento: giornoLocale(),
   ...sessioneSalvata(),
 })
+// Cambiare solo il blocchetto, con la pagina aperta da dicembre, non rinnova anno e data
+let scrittaNel = new Date().getFullYear()
+watch(
+  () => [sessionData.annoRiferimento, sessionData.dataPagamento],
+  () => (scrittaNel = new Date().getFullYear()),
+)
 watch(sessionData, () => {
   try {
-    localStorage.setItem(CHIAVE_SESSIONE, JSON.stringify(sessionData))
+    localStorage.setItem(CHIAVE_SESSIONE, JSON.stringify({ ...sessionData, scrittaNel }))
   } catch {
     // senza memoria del browser la pagina funziona lo stesso
   }
@@ -648,7 +665,22 @@ const blocchettoSuccessivo = () => {
   focusRicerca()
 }
 
-const incrementReceipt = () => vaiARicevuta(currentReceipt.numero + 1)
+// Fermata arrivata durante un salvataggio: si aggiunge al suo esito, che la coprirebbe
+let fermataInAttesa = ''
+
+/** Ricevuta successiva: all'ultima del blocchetto ci si ferma, quella dopo e' di un altro. */
+const incrementReceipt = () => {
+  if (currentReceipt.numero === intervallo.value?.a) {
+    const n = sessionData.numeroBlocchetto
+    const testo = `Fine del blocchetto ${n}: la ${currentReceipt.numero} è l'ultima ricevuta. Per continuare passa al blocchetto ${n + 1}.`
+    if (isProcessing.value) fermataInAttesa = testo
+    else esito.value = { testo, tono: 'attenzione' }
+    playErrorSound()
+    if (!showNewSocioForm.value) focusRicerca()
+    return
+  }
+  return vaiARicevuta(currentReceipt.numero + 1)
+}
 
 const decrementReceipt = () => {
   if (currentReceipt.numero > 1) vaiARicevuta(currentReceipt.numero - 1)
@@ -698,6 +730,16 @@ onMounted(async () => {
 
 watch(() => sessionData.annoRiferimento, validateSessionData)
 
+watch(isProcessing, (inCorso) => {
+  if (inCorso || !fermataInAttesa) return
+  const primo = esito.value
+  esito.value = {
+    testo: primo ? `${primo.testo.replace(/\.$/, '')}. ${fermataInAttesa}` : fermataInAttesa,
+    tono: primo?.tono === 'errore' ? 'errore' : 'attenzione',
+  }
+  fermataInAttesa = ''
+})
+
 // Il campo dell'offerta resta aperto solo sul socio scelto e solo finche' il socio paga
 // un'offerta: cambiando riga con le frecce o cambiando l'anno si chiude
 watch([selezionato, proposte], () => {
@@ -713,6 +755,7 @@ watch(
   () => sessionData.numeroBlocchetto,
   () => {
     riepilogoBlocco.value = null
+    esito.value = null // parlava della ricevuta di prima
     caricaBlocchetto({ riprendi: true })
   },
 )
