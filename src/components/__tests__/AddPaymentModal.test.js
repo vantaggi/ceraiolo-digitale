@@ -145,4 +145,15 @@ describe('AddPaymentModal', () => {
     data.value = '0026-10-31'
     expect(data.validity.rangeUnderflow).toBe(true)
   })
+
+  it("dalla scheda, la prima apertura mette il fuoco dentro la finestra", async () => {
+    // Nella scheda la finestra e' montata chiusa e senza anni
+    const wrapper = mount(AddPaymentModal, {
+      props: { ...PROPS, show: false, yearsToPay: [] },
+      attachTo: document.body,
+    })
+    await wrapper.setProps({ show: true, yearsToPay: [2026] })
+    await flushPromises()
+    expect(document.activeElement.type).toBe('submit')
+  })
 })

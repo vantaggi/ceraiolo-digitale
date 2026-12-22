@@ -417,6 +417,24 @@ describe('Registra ricevute: tastiera', () => {
 })
 
 describe('Registra ricevute: la quota va alla persona, alla ricevuta e alla data giuste', () => {
+  it("riscritto lo stesso nome, Invio durante la ricerca non va perso in silenzio", async () => {
+    const wrapper = await monta()
+    const campo = wrapper.get('#cerca-socio')
+    await campo.setValue('verdi')
+    await new Promise((r) => setTimeout(r, 200))
+    await campo.trigger('keydown', { key: 'Escape' })
+
+    const { promessa, sciogli } = inSospeso()
+    attesaRicerca = promessa
+    await campo.setValue('verdi')
+    await new Promise((r) => setTimeout(r, 200))
+    await campo.trigger('keydown', { key: 'Enter' })
+    sciogli()
+    await flushPromises()
+    expect(salvati).toEqual([])
+    expect(esito(wrapper)).toBe('Controlla il nome e premi di nuovo Invio.')
+  })
+
   it('Invio mentre la ricerca nuova e\' in corso non registra il socio di prima', async () => {
     const wrapper = await monta()
     const campo = wrapper.get('#cerca-socio')

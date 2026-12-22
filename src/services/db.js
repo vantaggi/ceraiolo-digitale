@@ -487,7 +487,9 @@ export async function searchSoci(searchTerm) {
   }
 
   // Senza guardare maiuscole, accenti e apostrofi: "nicolo" trova "Nicolò"
-  const terms = normalizzaTesto(searchTerm).split(' ')
+  const testo = normalizzaTesto(searchTerm)
+  if (!testo) return [] // solo apostrofi
+  const terms = testo.split(' ')
 
   try {
     const results = await db.soci
