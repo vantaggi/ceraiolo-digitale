@@ -433,9 +433,15 @@ const sessionData = reactive({
   dataPagamento: giornoLocale(),
   ...sessioneSalvata(),
 })
+// Cambiare solo il blocchetto, con la pagina aperta da dicembre, non rinnova anno e data
+let scrittaNel = new Date().getFullYear()
+watch(
+  () => [sessionData.annoRiferimento, sessionData.dataPagamento],
+  () => (scrittaNel = new Date().getFullYear()),
+)
 watch(sessionData, () => {
   try {
-    localStorage.setItem(CHIAVE_SESSIONE, JSON.stringify({ ...sessionData, scrittaNel: new Date().getFullYear() }))
+    localStorage.setItem(CHIAVE_SESSIONE, JSON.stringify({ ...sessionData, scrittaNel }))
   } catch {
     // senza memoria del browser la pagina funziona lo stesso
   }
@@ -659,14 +665,18 @@ const blocchettoSuccessivo = () => {
   focusRicerca()
 }
 
+// Fermata arrivata durante un salvataggio: si aggiunge al suo esito, che la coprirebbe
+let fermataInAttesa = ''
+
 /** Ricevuta successiva: all'ultima del blocchetto ci si ferma, quella dopo e' di un altro. */
 const incrementReceipt = () => {
   if (currentReceipt.numero === intervallo.value?.a) {
     const n = sessionData.numeroBlocchetto
-    esito.value = {
-      testo: `Blocchetto ${n} finito: la ${currentReceipt.numero} è la sua ultima ricevuta. Per continuare passa al blocchetto ${n + 1}.`,
-      tono: 'attenzione',
-    }
+    const testo = `Fine del blocchetto ${n}: la ${currentReceipt.numero} è l'ultima ricevuta. Per continuare passa al blocchetto ${n + 1}.`
+    if (isProcessing.value) fermataInAttesa = testo
+    else esito.value = { testo, tono: 'attenzione' }
+    playErrorSound()
+    if (!showNewSocioForm.value) focusRicerca()
     return
   }
   return vaiARicevuta(currentReceipt.numero + 1)
@@ -720,6 +730,16 @@ onMounted(async () => {
 
 watch(() => sessionData.annoRiferimento, validateSessionData)
 
+watch(isProcessing, (inCorso) => {
+  if (inCorso || !fermataInAttesa) return
+  const primo = esito.value
+  esito.value = {
+    testo: primo ? `${primo.testo.replace(/\.$/, '')}. ${fermataInAttesa}` : fermataInAttesa,
+    tono: primo?.tono === 'errore' ? 'errore' : 'attenzione',
+  }
+  fermataInAttesa = ''
+})
+
 // Il campo dell'offerta resta aperto solo sul socio scelto e solo finche' il socio paga
 // un'offerta: cambiando riga con le frecce o cambiando l'anno si chiude
 watch([selezionato, proposte], () => {
@@ -735,6 +755,7 @@ watch(
   () => sessionData.numeroBlocchetto,
   () => {
     riepilogoBlocco.value = null
+    esito.value = null // parlava della ricevuta di prima
     caricaBlocchetto({ riprendi: true })
   },
 )

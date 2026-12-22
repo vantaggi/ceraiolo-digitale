@@ -351,7 +351,7 @@ Segui questa checklist per verificare che tutte le funzionalità siano operative
 - [ ] Scelto un blocchetto vuoto la ricevuta parte dalla prima del blocchetto (blocchetto 2: 11); gia' iniziato, dalla prima ancora da inserire
 - [ ] Il riquadro dice in una riga quante ricevute su 10, quanti soci e quanto incassato; se manca una ricevuta (anche la prima del blocchetto) la elenca, e un clic porta li'
 - [ ] "Da inserire" dice quali ricevute restano fino alla fine del blocchetto; finito il blocchetto dice che e' arrivato all'ultima
-- [ ] All'ultima ricevuta del blocchetto Ctrl+Invio, la freccia e "Ricevuta successiva" si fermano e la ricevuta dice "Blocchetto N finito"
+- [ ] All'ultima ricevuta del blocchetto Ctrl+Invio, la freccia e "Ricevuta successiva" si fermano e si legge "Fine del blocchetto N"
 - [ ] Sui blocchetti gia' registrati: se compare "ricevute registrate con un numero fuori dal blocchetto", la regola delle 10 ricevute non vale per quel blocchetto (segnarlo nel foglio esiti)
 - [ ] Una ricevuta inserita in un altro giorno mostra i suoi soci (anche dopo aver ricaricato la pagina)
 - [ ] Dopo ogni pagamento (anche con "Nuovo socio" e "Aggiungi l'arretrato") ricevuta, totale e riquadro si aggiornano; togliendo un socio dalla ricevuta il buco ricompare

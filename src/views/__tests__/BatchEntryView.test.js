@@ -406,18 +406,46 @@ describe('Registra ricevute: tastiera', () => {
     for (const avanti of [
       () => campo.trigger('keydown', { key: 'Enter', ctrlKey: true }),
       () => campo.trigger('keydown', { key: 'ArrowRight' }),
-      () => wrapper.get('.ricevuta__successiva').trigger('click'),
+      () => {
+        wrapper.get('.ricevuta__successiva').element.focus()
+        return wrapper.get('.ricevuta__successiva').trigger('click')
+      },
     ]) {
       await avanti()
       await flushPromises()
       expect(titolo()).toBe('Ricevuta 10')
+      expect(document.activeElement).toBe(campo.element)
       expect(esito(wrapper)).toBe(
-        'Blocchetto 1 finito: la 10 è la sua ultima ricevuta. Per continuare passa al blocchetto 2.',
+        "Fine del blocchetto 1: la 10 è l'ultima ricevuta. Per continuare passa al blocchetto 2.",
       )
     }
     // l'ultima ricevuta si puo' ancora registrare
     await cercaERegistra(wrapper, 'nuovi')
     expect(salvati.at(-1)).toMatchObject({ numero_ricevuta: 10, numero_blocchetto: 1 })
+    // passando al blocchetto dopo l'avviso se ne va
+    await campo.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await wrapper.get('#numero-blocchetto').setValue(2)
+    await flushPromises()
+    expect(esito(wrapper)).toBe('')
+  })
+
+  it("la fermata durante il salvataggio non e' coperta da \"Registrato\"", async () => {
+    salvati = [{ id_socio: 2, anno: 2026, quota_pagata: 10, numero_ricevuta: 9, numero_blocchetto: 1 }]
+    const wrapper = await monta()
+    const campo = wrapper.get('#cerca-socio')
+    await campo.setValue('nuovi')
+    await campo.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    const { promessa, sciogli } = inSospeso()
+    attesaSalvataggio = promessa
+    await campo.trigger('keydown', { key: 'Enter' })
+    await campo.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    sciogli()
+    await flushPromises()
+    expect(salvati.at(-1)).toMatchObject({ id_socio: 1, numero_ricevuta: 10 })
+    expect(esito(wrapper)).toBe(
+      "Registrato Nuovi Carlo, 2026, € 25,00. Fine del blocchetto 1: la 10 è l'ultima ricevuta. Per continuare passa al blocchetto 2.",
+    )
   })
 
   it('Esc svuota la ricerca', async () => {
@@ -597,5 +625,15 @@ describe("Registra ricevute: anno e data al cambio d'anno", () => {
     expect(salvati).toMatchObject([{ id_socio: 2, anno: 2026, data_pagamento: '2026-12-15' }])
     wrapper.unmount()
     expect(valori(await monta())).toEqual(['2026', '2026-12-15', '3'])
+  })
+
+  it("pagina aperta da dicembre: cambiare solo il blocchetto non rinnova l'anno e la data", async () => {
+    vi.setSystemTime(new Date('2026-12-30T10:00:00'))
+    const wrapper = await monta()
+    vi.setSystemTime(new Date('2027-01-08T10:00:00'))
+    await wrapper.get('#numero-blocchetto').setValue(4)
+    await flushPromises()
+    wrapper.unmount()
+    expect(valori(await monta())).toEqual(['2027', '2027-01-08', '4'])
   })
 })
