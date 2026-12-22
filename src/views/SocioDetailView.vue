@@ -251,7 +251,7 @@
               v-model:dati="bozza"
               id-prefisso="scheda"
               :manicchie="manicchie"
-              :anno-predefinito="primaIscrizioneDisplay"
+              :anno-predefinito="primaIscrizioneSenzaAnno"
               :mostra-errori="tentato"
               :disabilitato="isSaving"
               compatto
@@ -424,6 +424,10 @@ const primaIscrizioneDisplay = computed(() => {
   const anni = tesseramenti.value.map((t) => Number(t.anno))
   return annoIscrizione(socio.value, anni) ?? annoCorrente
 })
+/** L'anno che resta svuotando quello dichiarato nella modifica: il primo pagamento. */
+const primaIscrizioneSenzaAnno = computed(
+  () => annoIscrizione({}, tesseramenti.value.map((t) => Number(t.anno))) ?? annoCorrente,
+)
 
 const righeAnagrafica = computed(() => {
   const s = socio.value
