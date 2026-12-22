@@ -18,6 +18,17 @@
   >
     <AppIcon name="attenzione" /> Backup automatico spento
   </RouterLink>
+  <button
+    v-else-if="stato === 'fallito'"
+    type="button"
+    class="backup-status backup-status--attenzione"
+    :disabled="riattivazioneInCorso"
+    :title="`Ultima copia riuscita: ${ultimoBackup}. Controlla che la cartella ${backupStore.backupPath} ci sia (per esempio la chiavetta), poi premi per riprovare`"
+    @click="riprova"
+  >
+    <AppIcon :name="riattivazioneInCorso ? 'caricamento' : 'attenzione'" :spin="riattivazioneInCorso" />
+    Backup non riuscito
+  </button>
   <span
     v-else-if="stato === 'attivo'"
     class="backup-status backup-status--ok"
@@ -50,6 +61,7 @@ const stato = computed(() => {
   if (!supportato) return 'non-supportato'
   if (!backupStore.hasDirectory || !backupStore.autoBackupEnabled) return 'spento'
   if (!backupStore.isAuthorized) return 'in-pausa'
+  if (backupStore.backupFallito) return 'fallito'
   return 'attivo'
 })
 
@@ -60,6 +72,16 @@ const riattiva = async () => {
   try {
     if (await backupService.resume()) toast.success('Backup automatico riattivato')
     else toast.error('Permesso sulla cartella di backup non concesso')
+  } finally {
+    riattivazioneInCorso.value = false
+  }
+}
+
+/** Con performBackup(true) l'esito, buono o cattivo, si legge in un avviso. */
+const riprova = async () => {
+  riattivazioneInCorso.value = true
+  try {
+    await backupService.performBackup(true)
   } finally {
     riattivazioneInCorso.value = false
   }

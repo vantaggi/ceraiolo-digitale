@@ -7,6 +7,7 @@
  * di iscrizione ma nessun pagamento (al primo pagamento paga anche l'iscrizione).
  */
 import { isMinorenne, MAX_ANNI_ARRETRATI } from './payment'
+import { dataItaliana } from './data'
 
 /** Chiavi del riepilogo, nell'ordine in cui si mostrano. */
 export const VOCI_CONTROLLO = {
@@ -133,6 +134,9 @@ export function controllaDati(soci, tesseramenti, annoOggi) {
     if (!testo(socio.data_nascita).trim()) segna('missing_dob', 'Senza data di nascita')
     else if (!dataValida) {
       segna('invalid_dob', `Data di nascita scritta male (${testo(socio.data_nascita)})`)
+    } else if (Number(testo(socio.data_nascita).trim().slice(0, 4)) > annoOggi) {
+      // "45" letto come 2045: risulterebbe minorenne, sempre esente e senza voto
+      segna('invalid_dob', `Data di nascita nel futuro (${dataItaliana(socio.data_nascita)})`)
     }
 
     if (!testo(socio.luogo_nascita).trim()) segna('missing_pob', 'Senza luogo di nascita')
@@ -144,7 +148,8 @@ export function controllaDati(soci, tesseramenti, annoOggi) {
       }
     } else {
       const regYear = parseInt(socio.data_prima_iscrizione)
-      if (regYear > annoOggi) segna('future_reg', `Iscrizione nel futuro (${regYear})`)
+      // L'anno prossimo va bene: a fine anno si registrano gia' i nuovi iscritti di quello dopo
+      if (regYear > annoOggi + 1) segna('future_reg', `Iscrizione nel futuro (${regYear})`)
       else if (anni.length > 0 && regYear > Math.min(...anni)) {
         segna('invalid_reg_date', `Iscritto dal ${regYear}, ma ha pagato nel ${Math.min(...anni)}`)
       }
