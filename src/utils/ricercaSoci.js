@@ -1,6 +1,7 @@
 // Ricerca soci ricordata per la sessione del browser: tornando dal dettaglio
 // di un socio si ritrovano la stessa ricerca e gli stessi filtri.
 import { isMinorenne } from './payment'
+import { normalizzaTesto } from './testo'
 
 const CHIAVE = 'ricerca_soci'
 const CAMPI = ['searchTerm', 'ageCategory', 'group', 'renewalYear']
@@ -52,9 +53,10 @@ export function passaFiltri(socio, filtri, anno) {
   if (group && group !== 'Tutti' && socio.gruppo_appartenenza !== group) return false
 
   if (searchTerm && searchTerm.trim() !== '') {
-    // Ogni parola scritta deve trovarsi nel nome, nel cognome o nelle note
-    const parole = searchTerm.toLowerCase().trim().split(/\s+/)
-    const campi = [socio.nome, socio.cognome, socio.note].map((c) => (c || '').toLowerCase())
+    // Ogni parola scritta deve trovarsi nel nome, nel cognome o nelle note, senza
+    // guardare maiuscole, accenti e apostrofi
+    const parole = normalizzaTesto(searchTerm).split(' ')
+    const campi = [socio.nome, socio.cognome, socio.note].map(normalizzaTesto)
     if (!parole.every((p) => campi.some((c) => c.includes(p)))) return false
   }
 

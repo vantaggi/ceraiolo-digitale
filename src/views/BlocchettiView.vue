@@ -17,7 +17,7 @@ import {
   exportAllTesseramenti,
   getSetting,
 } from '@/services/db'
-import { dataItaliana } from '@/utils/data'
+import { dataItaliana, giornoLocale } from '@/utils/data'
 import { elencoBlocchetti, filtraBlocchetti, intervalloBlocchetto } from '@/utils/blocchetto'
 
 const toast = useToast()
@@ -102,7 +102,7 @@ const apriChiudi = (numero) => {
 
 // ---- Assegna un blocchetto ----
 
-const oggi = () => new Date().toISOString().split('T')[0]
+const oggi = () => giornoLocale()
 const mostraAssegna = ref(false)
 const tentato = ref(false)
 const salvataggio = ref(false)

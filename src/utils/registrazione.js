@@ -45,7 +45,7 @@ const TESTO_QUOTA = { nuovo: 'quota dei nuovi', rientro: 'quota dei nuovi' }
  * @param {Array<number>} p.anniPagati - tutti gli anni con un pagamento
  * @param {number} p.anno - anno di riferimento della sessione
  * @param {{ quotaOrdinaria: number, quotaNuovi: number }} p.quote - dalle impostazioni
- * @param {boolean} [p.sullaRicevuta] - il socio e' gia' sulla ricevuta in corso
+ * @param {boolean} [p.sullaRicevuta] - quest'anno del socio e' gia' sulla ricevuta in corso
  * @returns {{
  *   registra: boolean,
  *   chiedeOfferta?: boolean,

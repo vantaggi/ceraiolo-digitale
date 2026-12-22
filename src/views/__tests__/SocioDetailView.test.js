@@ -9,7 +9,7 @@ const eliminati = []
 vi.mock('@/services/db', () => ({
   getSocioById: vi.fn(async () => socio),
   getTesseramentiBySocioId: vi.fn(async () => pagamenti),
-  addTesseramento: vi.fn(),
+  addTesseramenti: vi.fn(),
   deleteSocio: vi.fn(),
   deleteTesseramento: async (id) => {
     eliminati.push(id)
@@ -22,14 +22,24 @@ vi.mock('@/services/db', () => ({
   addCustomGroup: async () => {},
 }))
 vi.mock('@/services/export', () => ({ generateSingleCardPDF: vi.fn(), formatDate: (d) => d }))
-vi.mock('@/composables/useDialog', () => ({ askConfirm: async () => true }))
+const { askConfirm, dialogState, push, toast, guardie } = vi.hoisted(() => ({
+  askConfirm: vi.fn(async () => true),
+  dialogState: { open: false },
+  push: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn() },
+  guardie: {},
+}))
+vi.mock('@/composables/useDialog', () => ({ askConfirm, dialogState }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: '1' } }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
+  onBeforeRouteLeave: (f) => (guardie.esci = f),
+  onBeforeRouteUpdate: (f) => (guardie.cambia = f),
   RouterLink: { template: '<a><slot /></a>' },
 }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
+vi.mock('vue-toastification', () => ({ useToast: () => toast }))
 
+const { addTesseramenti, updateTesseramentoQuota } = await import('@/services/db')
 const { default: SocioDetailView } = await import('../SocioDetailView.vue')
 
 const monta = async () => {
@@ -63,6 +73,9 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-10-31T10:00:00'))
   salvati.length = 0
   eliminati.length = 0
+  vi.clearAllMocks()
+  dialogState.open = false
+  localStorage.clear()
 })
 
 afterEach(() => {
@@ -296,5 +309,72 @@ describe('SocioDetailView: Anni precedenti', () => {
       '2024',
       '2023',
     ])
+  })
+})
+
+describe('SocioDetailView: niente si perde o si registra per sbaglio', () => {
+  const PAGAMENTO = { id_tesseramento: 'p1', id_socio: 1, anno: 2025, quota_pagata: 10 }
+
+  it.each(['esci', 'cambia'])(
+    'con modifiche non salvate chiede prima di uscire (%s)',
+    async (g) => {
+      socio = { id: 1, cognome: 'Alfa', nome: 'Anna', data_nascita: '1980-01-01' }
+      const wrapper = await monta()
+      expect(await guardie[g]()).toBe(true)
+      await bottone(wrapper, 'Modifica').trigger('click')
+      await flushPromises()
+      expect(await guardie[g]()).toBe(true)
+      expect(askConfirm).not.toHaveBeenCalled()
+
+      await wrapper.get('#scheda-cognome').setValue('Alfani')
+      askConfirm.mockResolvedValueOnce(false)
+      expect(await guardie[g]()).toBe(false)
+      expect(askConfirm.mock.calls[0][0].message).toContain('Alfa Anna')
+    },
+  )
+
+  it.each(['', '-5'])('la quota "%s" non si salva; 0 scritto apposta si\'', async (valore) => {
+    socio = { id: 1, cognome: 'Alfa', nome: 'Anna', data_nascita: '1980-01-01' }
+    pagamenti = [PAGAMENTO]
+    const wrapper = await monta()
+    await wrapper.get('[aria-label="Modifica la quota del 2025"]').trigger('click')
+    const campo = wrapper.get('.quota-modifica__input')
+    await campo.setValue(valore)
+    await campo.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(updateTesseramentoQuota).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalled()
+
+    await campo.setValue('0')
+    await campo.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(updateTesseramentoQuota).toHaveBeenCalledWith('p1', 0)
+  })
+
+  it('un doppio clic su Salva pagamenti salva una volta sola', async () => {
+    socio = { id: 1, cognome: 'Alfa', nome: 'Anna', data_nascita: '1980-01-01' }
+    const wrapper = await monta()
+    const modale = wrapper.getComponent({ name: 'AddPaymentModal' })
+    const dati = { details: { quota_pagata: 10 }, years: [2026], socioId: '1' }
+    modale.vm.$emit('payments-saved', dati)
+    modale.vm.$emit('payments-saved', dati)
+    await flushPromises()
+    expect(addTesseramenti).toHaveBeenCalledTimes(1)
+  })
+
+  it('con una conferma aperta le frecce non cambiano socio', async () => {
+    localStorage.setItem('search_context_ids', '[1,2]')
+    socio = { id: 1, cognome: 'Alfa', nome: 'Anna', data_nascita: '1980-01-01' }
+    await monta()
+    const freccia = () =>
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      )
+    dialogState.open = true
+    freccia()
+    expect(push).not.toHaveBeenCalled()
+    dialogState.open = false
+    freccia()
+    expect(push).toHaveBeenCalledWith('/socio/2')
   })
 })

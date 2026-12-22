@@ -31,7 +31,8 @@
           v-model="paymentDetails.data_pagamento"
           type="date"
           required
-          :max="new Date().toISOString().split('T')[0]"
+          :min="PRIMA_DATA_PAGAMENTO"
+          :max="giornoLocale()"
         />
       </div>
 
@@ -87,6 +88,7 @@
         variant="primary"
         data-autofocus
         :loading="isSubmitting"
+        :disabled="selectedYears.length === 0"
       >
         Salva pagamenti ({{ selectedYears.length }} anni)
       </BaseButton>
@@ -101,6 +103,7 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import { getQuotePerAnno, getTesseramentiBySocioId } from '@/services/db'
 import { isMinorenne, quotaPerAnno, quotaPropostaPerAnni, tipoQuota } from '@/utils/payment'
 import { annoIscrizione } from '@/utils/iscrizione'
+import { giornoLocale, PRIMA_DATA_PAGAMENTO } from '@/utils/data'
 
 const emit = defineEmits(['close', 'payments-saved'])
 
@@ -125,18 +128,23 @@ const props = defineProps({
     type: Number,
     default: null,
   },
+  salvataggio: {
+    type: Boolean,
+    default: false,
+  },
   annoRiferimento: {
     type: Number,
     default: () => new Date().getFullYear(),
   },
 })
 
-const isSubmitting = ref(false)
+// Il salvataggio lo fa il genitore: finche' dura la finestra non accetta altri invii
+const isSubmitting = computed(() => props.salvataggio)
 const quotaInput = ref(null)
 
 const paymentDetails = reactive({
   quota_pagata: 10.0, // Will be updated from settings
-  data_pagamento: new Date().toISOString().split('T')[0],
+  data_pagamento: giornoLocale(),
   numero_ricevuta: null,
   numero_blocchetto: null,
 })
@@ -270,20 +278,12 @@ const loadAvailableYears = async () => {
   }
 }
 
-// Reset form when modal opens (il fuoco va su Salva: BaseModal cerca data-autofocus)
-watch(
-  () => props.show,
-  (show) => {
-    if (show) resetForm()
-  },
-)
-
 const resetForm = async () => {
   // Quote per anno (Impostazioni › Quote); se il socio non si legge, l'importo si scrive a mano
   const quote = await getQuotePerAnno()
   let defaultQuota = null
 
-  paymentDetails.data_pagamento = new Date().toISOString().split('T')[0]
+  paymentDetails.data_pagamento = giornoLocale()
   paymentDetails.numero_blocchetto = props.numeroBlocchetto
   paymentDetails.numero_ricevuta = props.numeroRicevuta
 
@@ -313,9 +313,18 @@ const resetForm = async () => {
   } else {
     selectedYears.value = []
   }
-
-  isSubmitting.value = false
 }
+
+// All'apertura si riparte dai dati del socio (il fuoco va su Salva: BaseModal cerca
+// data-autofocus). `immediate`: dalla pagina Soci la finestra nasce gia' aperta, e senza
+// restavano 10 euro fissi e nessun anno. Sta dopo resetForm perche' lo chiama subito.
+watch(
+  () => props.show,
+  (show) => {
+    if (show) resetForm()
+  },
+  { immediate: true },
+)
 
 const closeModal = () => {
   if (!isSubmitting.value) {
@@ -324,6 +333,7 @@ const closeModal = () => {
 }
 
 const handleSubmit = () => {
+  if (isSubmitting.value || selectedYears.value.length === 0) return
   // Pass all details to the parent to handle the save logic
   emit('payments-saved', {
     details: { ...paymentDetails },

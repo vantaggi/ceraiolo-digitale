@@ -18,6 +18,15 @@ describe('annoDaPagare', () => {
     expect(annoDaPagare(tess(2026), 2026)).toBe(2027)
     expect(annoDaPagare(tess(2026, 2027), 2026)).toBeNull()
   })
+
+  it("a dicembre chi e' iscritto dall'anno prossimo paga quello, non l'anno in corso", () => {
+    const nuovo = { data_prima_iscrizione: 2027 }
+    expect(annoDaPagare([], 2026, nuovo)).toBe(2027)
+    expect(annoDaPagare(tess(2027), 2026, nuovo)).toBeNull()
+    // Anno dichiarato sbagliato, ma ha pagato prima: conta il primo pagamento
+    expect(annoDaPagare(tess(2024), 2026, nuovo)).toBe(2026)
+    expect(annoDaPagare(tess(2025), 2026, { data_prima_iscrizione: 2020 })).toBe(2026)
+  })
 })
 
 describe('riepilogoSocio', () => {

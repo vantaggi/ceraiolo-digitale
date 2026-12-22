@@ -9,14 +9,17 @@ const anniDi = (tesseramenti) => tesseramenti.map((t) => Number(t.anno))
 
 /**
  * Anno da proporre sul pulsante "Paga": l'anno in corso se manca, altrimenti il
- * prossimo se manca anche quello, altrimenti nessuno.
+ * prossimo se manca anche quello, altrimenti nessuno. Chi si iscrive dall'anno prossimo
+ * (succede a dicembre) non deve l'anno in corso: si parte dal suo anno di iscrizione.
  * @param {Array<object>} tesseramenti
  * @param {number} annoCorrente
+ * @param {object} [socio] - con data_prima_iscrizione
  * @returns {number|null}
  */
-export function annoDaPagare(tesseramenti, annoCorrente) {
+export function annoDaPagare(tesseramenti, annoCorrente, socio = {}) {
   const pagati = new Set(anniDi(tesseramenti))
-  if (!pagati.has(annoCorrente)) return annoCorrente
+  const iscrittoDopo = annoIscrizione(socio || {}, [...pagati]) > annoCorrente
+  if (!pagati.has(annoCorrente) && !iscrittoDopo) return annoCorrente
   if (!pagati.has(annoCorrente + 1)) return annoCorrente + 1
   return null
 }

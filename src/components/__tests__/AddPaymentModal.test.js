@@ -21,6 +21,14 @@ import { getTesseramentiBySocioId } from '@/services/db'
 
 const dialogo = () => document.querySelector('[role="dialog"]')
 
+const PROPS = {
+  socioId: 's1',
+  yearsToPay: [],
+  annoRiferimento: 2026,
+  numeroBlocchetto: 3,
+  numeroRicevuta: 27,
+}
+
 const apri = async () => {
   const wrapper = mount(AddPaymentModal, {
     props: {
@@ -100,5 +108,41 @@ describe('AddPaymentModal', () => {
     anno2025.click()
     await flushPromises()
     expect(Number(quota.value)).toBe(30)
+  })
+
+  it("montata gia' aperta (pagina Soci) legge quota e anni del socio", async () => {
+    getTesseramentiBySocioId.mockResolvedValueOnce([{ anno: 2023 }, { anno: 2024 }])
+    mount(AddPaymentModal, { props: { ...PROPS, show: true }, attachTo: document.body })
+    await flushPromises()
+    expect(Number(document.querySelector('#quota-pagata').value)).toBe(25)
+    expect(document.querySelector('#year-2025')).not.toBeNull()
+    expect(document.querySelector('#year-2026').checked).toBe(true)
+  })
+
+  it('senza anni scelti non si salva', async () => {
+    const wrapper = await apri()
+    document.querySelector('#year-2026').click()
+    await flushPromises()
+    expect(document.querySelector('button[type="submit"]').disabled).toBe(true)
+    document
+      .querySelector('#modulo-pagamento')
+      .dispatchEvent(new Event('submit', { cancelable: true }))
+    expect(wrapper.emitted('payments-saved')).toBeUndefined()
+  })
+
+  it('durante il salvataggio un altro invio non parte', async () => {
+    const wrapper = await apri()
+    await wrapper.setProps({ salvataggio: true })
+    document
+      .querySelector('#modulo-pagamento')
+      .dispatchEvent(new Event('submit', { cancelable: true }))
+    expect(wrapper.emitted('payments-saved')).toBeUndefined()
+  })
+
+  it("una data con l'anno scritto a meta' (0026) non e' valida", async () => {
+    await apri()
+    const data = document.querySelector('#data-pagamento')
+    data.value = '0026-10-31'
+    expect(data.validity.rangeUnderflow).toBe(true)
   })
 })

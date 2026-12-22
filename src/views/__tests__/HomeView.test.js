@@ -1,0 +1,88 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+
+// Solo dati inventati
+const SOCIO = { id: 1, cognome: 'Rossi', nome: 'Mario' }
+vi.mock('@/services/db', () => ({
+  db: {
+    soci: {
+      count: async () => 1,
+      where: () => ({ anyOf: () => ({ toArray: async () => [SOCIO] }) }),
+    },
+    tesseramenti: { where: () => ({ equals: () => ({ count: async () => 0 }) }) },
+  },
+  getAllSociWithTesseramenti: async () => [],
+  addTesseramenti: vi.fn(),
+  applyFiltersAndSearch: async () => [SOCIO],
+  getAnniPagatiDiSoci: async () => new Map(),
+  getRecentActivity: async () => [],
+  getUniqueGroups: async () => [],
+}))
+vi.mock('@/services/export', () => ({
+  generateAndDownloadSociPDF: vi.fn(),
+  generateSingleCardPDF: vi.fn(),
+}))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: {} }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  RouterLink: { template: '<a><slot /></a>' },
+}))
+vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
+
+const { addTesseramenti } = await import('@/services/db')
+const { default: HomeView } = await import('../HomeView.vue')
+
+const aggiorna = vi.fn()
+const monta = async () => {
+  const wrapper = mount(HomeView, {
+    attachTo: document.body,
+    global: {
+      stubs: {
+        RouterLink: { template: '<a><slot /></a>' },
+        AppIcon: true,
+        AddPaymentModal: true,
+        ElencoSoci: { name: 'ElencoSoci', template: '<div />' },
+        AndamentoTesseramento: { template: '<div />', methods: { aggiorna } },
+      },
+    },
+  })
+  await flushPromises()
+  return wrapper
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  sessionStorage.clear()
+  localStorage.clear()
+})
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+describe('Home: ricerca e pagamento', () => {
+  it("la ricerca ricordata e' selezionata: scrivendo si sostituisce", async () => {
+    sessionStorage.setItem('ricerca_soci', JSON.stringify({ searchTerm: 'rossi' }))
+    const wrapper = await monta()
+    const campo = wrapper.get('input[type="text"], input[type="search"]').element
+    expect(campo.value).toBe('rossi')
+    const tutto = () => [campo.selectionStart, campo.selectionEnd]
+    expect(tutto()).toEqual([0, 5])
+    campo.setSelectionRange(5, 5)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+    expect(tutto()).toEqual([0, 5])
+  })
+
+  it("dopo un pagamento ricalcola l'andamento, e un doppio clic salva una volta", async () => {
+    localStorage.setItem('recent_members', '[1]')
+    const wrapper = await monta()
+    wrapper.getComponent({ name: 'ElencoSoci' }).vm.$emit('paga', SOCIO)
+    await flushPromises()
+    const modale = wrapper.getComponent({ name: 'AddPaymentModal' })
+    const dati = { details: { quota_pagata: 10 }, years: [2026], socioId: '1' }
+    modale.vm.$emit('payments-saved', dati)
+    modale.vm.$emit('payments-saved', dati)
+    await flushPromises()
+    expect(addTesseramenti).toHaveBeenCalledTimes(1)
+    expect(aggiorna).toHaveBeenCalledTimes(1)
+  })
+})

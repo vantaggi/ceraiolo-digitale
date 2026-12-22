@@ -1,18 +1,12 @@
 // Elenco dei pagamenti registrati (Incassi › Pagamenti): filtri per anno della quota,
 // blocchetto e nome, e i totali di quello che si vede.
 
+import { normalizzaTesto as normalizza } from './testo'
+
 const intero = (valore) => {
   const n = Number(valore)
   return Number.isInteger(n) && n > 0 ? n : null
 }
-
-const normalizza = (testo) =>
-  String(testo ?? '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
 
 /**
  * Anni per cui c'e' almeno un pagamento, dal piu' recente.

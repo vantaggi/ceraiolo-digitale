@@ -19,6 +19,8 @@ import { calcolaStatisticheAnnuali } from '@/utils/statistiche'
 import { anniPagatiPerSocio, passaFiltri } from '@/utils/ricercaSoci'
 import { isIscritto, isNuovo, iscrittoTraAnni } from '@/utils/iscrizione'
 import { isDeceduto } from '@/utils/socio'
+import { giornoLocale } from '@/utils/data'
+import { normalizzaTesto } from '@/utils/testo'
 
 // Create a new Dexie database instance
 export const db = new Dexie('CeraioloDigitaleDB')
@@ -191,7 +193,7 @@ export async function updateBlocchetto(id, updateData) {
  * @param {number} id
  */
 export async function returnBlocchetto(id) {
-  const data_restituzione = new Date().toISOString().split('T')[0]
+  const data_restituzione = giornoLocale()
   await updateBlocchetto(id, { data_restituzione })
 }
 
@@ -473,16 +475,17 @@ export async function searchSoci(searchTerm) {
     return []
   }
 
-  const terms = searchTerm.toLowerCase().trim().split(/\s+/)
+  // Senza guardare maiuscole, accenti e apostrofi: "nicolo" trova "Nicolò"
+  const terms = normalizzaTesto(searchTerm).split(' ')
 
   try {
     const results = await db.soci
       .filter((socio) => {
         // Check if ALL terms match at least one field
+        const nome = normalizzaTesto(socio.nome)
+        const cognome = normalizzaTesto(socio.cognome)
         return terms.every((term) => {
-          const inNome = socio.nome && socio.nome.toLowerCase().includes(term)
-          const inCognome = socio.cognome && socio.cognome.toLowerCase().includes(term)
-          return inNome || inCognome
+          return nome.includes(term) || cognome.includes(term)
           // Note: Here we don't search in notes for quick add/search, but we could if needed.
           // Keeping it consistent with "finding a person" usually relies on name/surname.
         })
@@ -1269,6 +1272,36 @@ export async function addTesseramento(paymentData) {
     console.error('Error adding tesseramento:', error)
     throw new Error(`Failed to add payment record: ${error.message}`)
   }
+}
+
+/**
+ * Registra piu' anni di un socio nello stesso momento: o tutti o nessuno. Un anno gia'
+ * pagato ferma tutto, cosi' un doppio clic non registra due volte la stessa quota.
+ * @param {object} dati - i campi di addTesseramento, senza `anno`
+ * @param {Array<number>} anni
+ * @returns {Promise<void>}
+ */
+export async function addTesseramenti(dati, anni) {
+  await db.transaction('rw', db.tesseramenti, db.local_changes, async () => {
+    const giaPagato = await findExistingPaymentYear(dati.id_socio, anni)
+    if (giaPagato) throw new Error(`la quota ${giaPagato} è già registrata`)
+    for (const anno of anni) await addTesseramento({ ...dati, anno })
+  })
+}
+
+/**
+ * Crea un socio e il suo primo pagamento nello stesso momento: se il pagamento non si
+ * salva non resta un socio a meta', che riprovando diventerebbe doppio.
+ * @param {object} socioData - come addSocio
+ * @param {object} pagamento - come addTesseramento, senza `id_socio`
+ * @returns {Promise<number>} id del socio creato
+ */
+export async function addSocioConPagamento(socioData, pagamento) {
+  return db.transaction('rw', db.soci, db.tesseramenti, db.local_changes, async () => {
+    const id = await addSocio(socioData)
+    await addTesseramento({ ...pagamento, id_socio: id })
+    return id
+  })
 }
 
 /**
@@ -2337,8 +2370,12 @@ export async function updateTesseramentoQuota(id_tesseramento, nuova_quota) {
       finalId = Number(id_tesseramento)
     }
 
-    if (!finalId || isNaN(Number(nuova_quota))) {
-      throw new Error('ID tesseramento o nuova quota non validi')
+    if (!finalId) throw new Error('ID tesseramento non valido')
+    // Number('') e' 0: un campo lasciato vuoto non deve azzerare la quota. Lo 0 scritto
+    // apposta resta valido.
+    const vuota = nuova_quota === null || String(nuova_quota ?? '').trim() === ''
+    if (vuota || !(Number(nuova_quota) >= 0)) {
+      throw new Error("scrivi l'importo, da 0 in su")
     }
 
     // Un id di sole cifre puo' essere salvato come testo ("12") o come numero

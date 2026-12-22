@@ -154,7 +154,7 @@ const scegliPeriodo = (anni) => {
   scrivi(CHIAVE_PERIODO, anni)
 }
 
-onMounted(async () => {
+const aggiorna = async () => {
   try {
     stats.value = await getYearlyStats(null, annoCorrente)
   } catch (e) {
@@ -163,7 +163,11 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(aggiorna)
+// Dopo un pagamento la Home lo ricalcola senza ricaricare la pagina
+defineExpose({ aggiorna })
 
 const dati = computed(() => andamentoTesseramento(stats.value, quantiAnni.value))
 
