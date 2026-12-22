@@ -26,6 +26,7 @@ const righe = computed(() =>
       cartella: backupStore.hasDirectory,
       attivo: backupStore.autoBackupEnabled,
       autorizzato: backupStore.isAuthorized,
+      fallito: backupStore.backupFallito,
       percorso: backupStore.backupPath,
       ultimo: backupStore.lastBackup,
     },

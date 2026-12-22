@@ -13,7 +13,7 @@ const numero = (n) => n.toLocaleString('it-IT')
  * @param {string} stato.indirizzo - host e percorso della pagina, senza la barra finale, es. "vantaggi.github.io/ceraiolo-digitale"
  * @param {{ soci: number, pagamenti: number }|null} stato.conteggi - null finche' non sono letti
  * @param {boolean|null} stato.protetti - risposta di navigator.storage.persisted(); null se il browser non la da'
- * @param {{ supportato: boolean, cartella: boolean, attivo: boolean, autorizzato: boolean, percorso: string, ultimo: string|null }} stato.backup
+ * @param {{ supportato: boolean, cartella: boolean, attivo: boolean, autorizzato: boolean, fallito?: boolean, percorso: string, ultimo: string|null }} stato.backup
  * @param {string} stato.versione - data ISO della build
  * @param {Date} [stato.adesso]
  * @returns {Array<{ id: string, label: string, value: string, help?: string, tone?: 'ok'|'attenzione', readonly: true }>}
@@ -76,6 +76,14 @@ export function righeDatiComputer({
       'Backup automatico',
       'In pausa',
       'Il browser chiede di nuovo il permesso sulla cartella: premi Riattiva backup in alto.',
+      'attenzione',
+    )
+  } else if (backup.fallito) {
+    rigaBackup = riga(
+      'backup',
+      'Backup automatico',
+      `Non riuscito · ultimo ${descriviUltimoBackup(backup.ultimo, adesso)}`,
+      `Controlla che la cartella ${backup.percorso} ci sia, poi premi Backup non riuscito in alto.`,
       'attenzione',
     )
   } else {
