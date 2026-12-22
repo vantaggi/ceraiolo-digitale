@@ -118,5 +118,6 @@ describe('soci per manicchia: in regola, non in regola, deceduti', () => {
   it('un deceduto non compare', async () => {
     await db.soci.update(2, { deceduto: true })
     expect(cognomi(await getMembersByGroup(null, 'tutti', 'tutti', 2026))).not.toContain('Beta')
+    expect(cognomi(await getNewMembersByYear(2026))).toEqual(['Alfa', 'Gamma'])
   })
 })

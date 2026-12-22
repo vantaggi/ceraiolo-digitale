@@ -22,8 +22,8 @@ export function isIscritto(socio, anniPagati, anno) {
 
 /**
  * In regola o no in un anno, per i filtri dei report. Chi quell'anno non era ancora
- * iscritto (e il minorenne mai iscritto) non deve niente ma non e' un iscritto: resta
- * fuori da tutti e due gli elenchi (Cioti, 22 dicembre 2026).
+ * iscritto, o non lo e' mai stato (nessun anno dichiarato, nessun pagamento), resta fuori
+ * da tutti e due gli elenchi (Cioti, 22 dicembre 2026).
  * @param {object} socio
  * @param {Array<number>} anniPagati
  * @param {number} anno
@@ -31,6 +31,7 @@ export function isIscritto(socio, anniPagati, anno) {
  */
 export function inRegolaNellAnno(socio, anniPagati, anno) {
   if (isIscritto(socio, anniPagati, anno)) return true
+  if (annoIscrizione(socio, anniPagati) === null) return null
   return calculatePaymentStatus(socio, anniPagati, anno).inRegola ? null : false
 }
 

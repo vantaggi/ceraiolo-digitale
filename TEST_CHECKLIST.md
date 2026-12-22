@@ -163,7 +163,7 @@ Segui questa checklist per verificare che tutte le funzionalità siano operative
 - [ ] Il riepilogo dice "Deceduto"; niente "Paga" in alto e nella tabella; gli anni senza pagamento dicono "Non pagata", senza rosso
 - [ ] Nella pagina Soci la riga dice "Deceduto" e non ha "Paga"
 - [ ] Report PDF › Tessere: il conteggio dice "1 deceduto escluso" e il PDF non ha quel socio
-- [ ] Lista rinnovi, Non rinnovati, Aventi diritto al voto, Soci per manicchia e Report su misura non hanno quel socio
+- [ ] Lista rinnovi, Non rinnovati, Aventi diritto al voto, Soci per manicchia, Nuovi iscritti e Report su misura non hanno quel socio
 - [ ] Pagina Soci, "Esporta PDF" con quel socio in elenco: il PDF non lo ha e il messaggio dice "1 deceduto escluso"; in Excel c'e', con "Deceduto" nell'ultima colonna
 - [ ] Registra ricevute: cercandolo, la riga dice "Deceduto" e Invio non registra
 - [ ] Impostazioni › Dati: backup e ripristino, il segno resta

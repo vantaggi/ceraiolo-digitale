@@ -100,6 +100,9 @@ describe('nuovo: inserito a fine anno, paga dall anno dopo', () => {
 })
 
 describe('inRegolaNellAnno', () => {
+  it("chi non ha ne' anno dichiarato ne' pagamenti non e' un iscritto", () => {
+    expect(inRegolaNellAnno(adulto(), [], 2026)).toBeNull()
+  })
   it('in regola, non in regola, non ancora iscritto', () => {
     expect(inRegolaNellAnno(adulto(), [2025, 2026], 2026)).toBe(true)
     expect(inRegolaNellAnno(adulto(), [2025], 2026)).toBe(false)

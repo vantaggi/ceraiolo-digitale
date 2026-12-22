@@ -1502,7 +1502,8 @@ export async function getNewMembersByYear(year, ageCategory = 'tutti') {
     const anno = Number(year)
 
     // Nuovo: primo anno di iscrizione, con la definizione del glossario (utils/iscrizione.js)
-    return allMembers
+    // I deceduti non compaiono (Cioti, 22 dicembre 2026)
+    return senzaDeceduti(allMembers)
       .filter((member) => isNuovo(member, anniPagati.get(Number(member.id)) || [], anno))
       .filter((member) => passaFiltroEta(member, ageCategory, anno))
       .map((member) => ({

@@ -14,7 +14,7 @@
  * Gli anni da minorenne contano come anni in regola (esenzione, vedi payment.js).
  */
 import { isExemptFromPayment, MAX_ANNI_ARRETRATI } from './payment'
-import { annoIscrizione, isIscritto } from './iscrizione'
+import { annoIscrizione, isIscritto, isNuovo } from './iscrizione'
 
 export { annoIscrizione }
 
@@ -69,7 +69,9 @@ export function valutaDirittoVoto(socio, anniPagati, annoElezione) {
   }
   // Reiscritto dopo la cancellazione: l'anno della reiscrizione conta come primo anno
   if (anniDovutiDa === annoElezione) {
-    return no(`Socio reiscritto nell'anno ${annoElezione}`)
+    return isNuovo(socio, anniPagati, annoElezione)
+      ? no(`Nuovo iscritto nell'anno ${annoElezione}`)
+      : no(`Socio reiscritto nell'anno ${annoElezione}`)
   }
 
   const quoteMancanti = []
