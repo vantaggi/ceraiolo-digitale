@@ -177,6 +177,7 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import PageHeader from '@/components/base/PageHeader.vue'
 import { leggiRecenti, leggiRicerca, salvaRicerca } from '@/utils/ricercaSoci'
+import { senzaDeceduti } from '@/utils/socio'
 import { confrontaNomi } from '@/utils/testo'
 
 // Stato dell'applicazione
@@ -393,15 +394,25 @@ watch(searchResults, (results) => {
 
 // Azioni
 
-// Il PDF contiene esattamente i soci mostrati in elenco
+// Il PDF contiene i soci mostrati in elenco, senza i deceduti (Cioti, 22 dicembre 2026)
 const exportSociToPdf = async () => {
   if (searchResults.value.length === 0) return
   try {
     isExporting.value = true
     const ids = new Set(searchResults.value.map((s) => s.id))
-    const sociToExport = (await getAllSociWithTesseramenti()).filter((s) => ids.has(s.id))
+    const inElenco = (await getAllSociWithTesseramenti()).filter((s) => ids.has(s.id))
+    const sociToExport = senzaDeceduti(inElenco)
+    const esclusi = inElenco.length - sociToExport.length
+    if (sociToExport.length === 0) {
+      toast.info('Nessun PDF: in elenco ci sono solo soci deceduti')
+      return
+    }
     await generateAndDownloadSociPDF(sociToExport)
-    toast.success('PDF generato')
+    toast.success(
+      esclusi === 0
+        ? 'PDF generato'
+        : `PDF generato: ${esclusi} ${esclusi === 1 ? 'deceduto escluso' : 'deceduti esclusi'}`,
+    )
   } catch (error) {
     console.error('Export PDF fallito:', error)
     toast.error('PDF non generato: ' + error.message)

@@ -74,6 +74,33 @@ describe('valutaDirittoVoto', () => {
     expect(r.motivo).toBe("Socio reiscritto nell'anno 2026")
   })
 
+  it("chi e' tornato a pagare salda gli anni saltati, uno o due, e poi vota", () => {
+    const valuta = (anni) => valutaDirittoVoto(adulto(), anni, ELEZIONI)
+    for (const [pagati, mancanti] of [
+      [[2022, 2023, 2025, 2026], [2024]],
+      [[2021, 2022, 2025, 2026], [2023, 2024]],
+      [[2021, 2022, 2024, 2025, 2026], [2023]],
+      [[2022, 2025], [2023, 2024, 2026]],
+    ]) {
+      expect(valuta(pagati)).toMatchObject({ stato: 'regolarizza', quoteMancanti: mancanti })
+      expect(valuta([...pagati, ...mancanti]).stato).toBe('si')
+    }
+  })
+
+  it("chi e' tornato dopo tre anni di fila e' reiscritto: non deve niente e dal secondo anno vota", () => {
+    expect(valutaDirittoVoto(adulto(), [2020, 2021, 2025, 2026], ELEZIONI).stato).toBe('si')
+  })
+
+  it('un vuoto piu vecchio di tre anni non conta', () => {
+    expect(valutaDirittoVoto(adulto(), [2020, 2023, 2024, 2025, 2026], ELEZIONI).stato).toBe('si')
+  })
+
+  it("chi non e' mai stato in regola prima non deve gli anni prima del primo pagamento", () => {
+    const socio = adulto({ data_prima_iscrizione: 2023 })
+    expect(valutaDirittoVoto(socio, [2025, 2026], ELEZIONI).stato).toBe('si')
+    expect(valutaDirittoVoto(socio, [2026], ELEZIONI).stato).toBe('no')
+  })
+
   it("chi si e' reiscritto l'anno prima vota", () => {
     expect(valutaDirittoVoto(adulto(), [2018, 2019, 2025, 2026], ELEZIONI).stato).toBe('si')
   })

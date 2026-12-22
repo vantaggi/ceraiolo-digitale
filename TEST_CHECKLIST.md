@@ -163,7 +163,8 @@ Segui questa checklist per verificare che tutte le funzionalità siano operative
 - [ ] Il riepilogo dice "Deceduto"; niente "Paga" in alto e nella tabella; gli anni senza pagamento dicono "Non pagata", senza rosso
 - [ ] Nella pagina Soci la riga dice "Deceduto" e non ha "Paga"
 - [ ] Report PDF › Tessere: il conteggio dice "1 deceduto escluso" e il PDF non ha quel socio
-- [ ] Lista rinnovi, Non rinnovati e Aventi diritto al voto non hanno quel socio
+- [ ] Lista rinnovi, Non rinnovati, Aventi diritto al voto, Soci per manicchia e Report su misura non hanno quel socio
+- [ ] Pagina Soci, "Esporta PDF" con quel socio in elenco: il PDF non lo ha e il messaggio dice "1 deceduto escluso"; in Excel c'e', con "Deceduto" nell'ultima colonna
 - [ ] Registra ricevute: cercandolo, la riga dice "Deceduto" e Invio non registra
 - [ ] Impostazioni › Dati: backup e ripristino, il segno resta
 - [ ] Modifica, togli la spunta, Salva: tutto torna come prima
@@ -367,6 +368,7 @@ Segui questa checklist per verificare che tutte le funzionalità siano operative
 
 - [ ] Apri un socio in regola: Quota "Pagata", Arretrati "Nessuno", Voto "Sì"
 - [ ] Apri un socio con uno o due anni scoperti: Arretrati elenca gli anni, Voto "Dopo gli arretrati" con il motivo sotto
+- [ ] Apri un socio che ha saltato due anni e poi ha ripreso a pagare: Voto "Dopo gli arretrati" con i due anni; registrati quelli, Voto "Sì"
 - [ ] Apri un socio fermo da piu' di 3 anni: Arretrati "Da reiscrivere", Voto "No"
 - [ ] Apri un minorenne: Quota "Esente", Voto "No" con il motivo dell'eta'
 

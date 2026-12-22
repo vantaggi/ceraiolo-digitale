@@ -9,7 +9,8 @@
  */
 import { confrontaNomi } from './testo'
 import { calculatePaymentStatus, descriviArretrati, isMinorenne, statoAnno } from './payment'
-import { iscrittoTraAnni } from './iscrizione'
+import { inRegolaNellAnno, iscrittoTraAnni } from './iscrizione'
+import { senzaDeceduti } from './socio'
 import { valutaDirittoVoto } from './voto'
 import { SENZA_MANICCHIA } from './aventiDiritto'
 import { dataItaliana } from './data'
@@ -146,7 +147,7 @@ function scheda(socio, anno) {
 const confronta = (a, b) => (a || '').localeCompare(b || '', 'it')
 
 /**
- * Applica filtri e ordine.
+ * Applica filtri e ordine. I deceduti non compaiono mai (Cioti, 22 dicembre 2026).
  * @param {Array<object>} soci con `tesseramenti`
  * @param {object} stato vedi statoIniziale
  * @returns {Array<object>} schede dei soci scelti, in ordine
@@ -157,7 +158,7 @@ export function filtraSoci(soci, stato) {
   const gruppi = new Set(f.groups)
   const anniRichiesti = f.paymentYears.list
 
-  const righe = soci
+  const righe = senzaDeceduti(soci)
     .map((socio) => scheda(socio, anno))
     .filter((r) => {
       if (
@@ -167,11 +168,11 @@ export function filtraSoci(soci, stato) {
         return false
       if (f.ageGroup === 'maggiorenni' && !r.maggiorenne) return false
       if (f.ageGroup === 'minorenni' && r.maggiorenne) return false
-      // In regola come nel PDF "Soci per manicchia" (calculatePaymentStatus): il minorenne
-      // esente conta come pagato (Cioti, 10 novembre 2026)
-      const inRegola = r.pagamento.inRegola
-      if (f.paymentStatus === 'in_regola' && !inRegola) return false
-      if (f.paymentStatus === 'morosi' && inRegola) return false
+      // In regola come nel PDF "Soci per manicchia": il minorenne esente conta come pagato
+      // (Cioti, 10 novembre 2026), chi non era ancora iscritto non sta in nessuno dei due
+      const inRegola = inRegolaNellAnno(r.socio, r.anniPagati, anno)
+      if (f.paymentStatus === 'in_regola' && inRegola !== true) return false
+      if (f.paymentStatus === 'morosi' && inRegola !== false) return false
       if (gruppi.size > 0 && !gruppi.has(manicchia(r.socio))) return false
       if (voti && !voti.includes(r.voto.stato)) return false
       if (anniRichiesti.length > 0) {

@@ -21,12 +21,14 @@ vi.mock('../db', () => ({
 vi.mock('../tessere', () => ({ caricaModelloTessera: vi.fn(), creaPDFTessere: vi.fn() }))
 
 const fogli = {}
+const deceduti = {}
 vi.mock('xlsx', () => ({
   utils: {
     book_new: () => ({}),
     json_to_sheet: (righe) => righe,
     book_append_sheet: (_wb, righe, nome) => {
       fogli[nome] = righe.map((r) => r.Cognome)
+      for (const r of righe) deceduti[r.Cognome] = r.Deceduto
     },
   },
   writeFile: vi.fn(),
@@ -49,6 +51,19 @@ describe('Excel di tutti i dati: maggiorenni e minorenni', () => {
     await exportDataToExcel()
     expect(fogli.Maggiorenni).toEqual(['Alfa', 'Gamma'])
     expect(fogli.Minorenni).toEqual(['Beta'])
+  })
+})
+
+describe('Excel di tutti i dati: deceduti', () => {
+  it("un deceduto resta nell'Excel, con la parola nella sua colonna", async () => {
+    soci[0].deceduto = true
+    try {
+      await exportDataToExcel()
+      expect(fogli.Maggiorenni).toContain('Alfa')
+      expect(deceduti).toMatchObject({ Alfa: 'Deceduto', Gamma: '' })
+    } finally {
+      delete soci[0].deceduto
+    }
   })
 })
 

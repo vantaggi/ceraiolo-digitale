@@ -141,8 +141,8 @@
         Deceduto
       </label>
       <p :id="id('deceduto-aiuto')" class="modulo-socio__aiuto">
-        Non riceve più la tessera e non entra negli elenchi dei rinnovi e del voto. I pagamenti
-        restano.
+        Non riceve più la tessera e non compare negli elenchi dei soci, dei rinnovi e del voto. I
+        pagamenti restano.
       </p>
     </div>
 

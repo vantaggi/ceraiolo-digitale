@@ -16,6 +16,7 @@ import {
 } from '@/utils/payment'
 import { annoIscrizione, isNuovo } from '@/utils/iscrizione'
 import { dataItaliana, giornoLocale } from '@/utils/data'
+import { isDeceduto } from '@/utils/socio'
 import { confrontaNomi, nomeCompleto } from '@/utils/testo'
 import { VOCI_CONTROLLO } from '@/utils/controlliDati'
 import logoUrl from '@/assets/logo_santantoniari.jpg'
@@ -1036,9 +1037,13 @@ export async function generateMembersByGroupPDF(
     // Prepara i dati per la tabella
     const tableData = members.map((member) => {
       // Determine status cell
-      const statusCell = member.in_regola
-        ? { text: 'V', color: [0, 150, 0] } // Green
-        : { text: 'X', color: [200, 50, 50] } // Red
+      // null: quell'anno non era ancora iscritto
+      const statusCell =
+        member.in_regola === null
+          ? '-'
+          : member.in_regola
+            ? { text: 'V', color: [0, 150, 0] } // Green
+            : { text: 'X', color: [200, 50, 50] } // Red
 
       return [
         nomeCompleto(member),
@@ -1257,6 +1262,7 @@ export async function exportDataToExcel() {
           .sort()
           .join(', '),
         'Totale Pagamenti': tessSocio.length,
+        Deceduto: isDeceduto(socio) ? 'Deceduto' : '',
       }
 
       if (!isMinorenne(socio.data_nascita, currentYear)) {
