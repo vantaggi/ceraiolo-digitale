@@ -417,6 +417,8 @@
           </section>
         </div>
       </div>
+
+      <InformazioniApp />
     </div>
   </div>
 </template>
@@ -457,6 +459,7 @@ import ListRows from '@/components/base/ListRows.vue'
 import PageHeader from '@/components/base/PageHeader.vue'
 import SectionTabs from '@/components/base/SectionTabs.vue'
 import { SCHEDE_IMPOSTAZIONI } from '@/router/sezioni'
+import InformazioniApp from '@/components/InformazioniApp.vue'
 import ControlloQualitaDati from '@/components/ControlloQualitaDati.vue'
 import DatiComputer from '@/components/DatiComputer.vue'
 import QuotePerAnno from '@/components/QuotePerAnno.vue'
