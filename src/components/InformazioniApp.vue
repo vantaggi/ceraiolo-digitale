@@ -4,16 +4,14 @@
       <img :src="marchioChiaro" alt="Mad Town Apps" class="informazioni__chiaro" />
       <img :src="marchioScuro" alt="Mad Town Apps" class="informazioni__scuro" />
     </span>
-    <p class="informazioni__testo">
-      <span class="informazioni__nome">Ceraiolo Digitale</span>
-      <span class="informazioni__firma">un'app di Cioti</span>
-    </p>
+    <p class="informazioni__nome">Ceraiolo Digitale</p>
   </section>
 </template>
 
 <script setup>
-// Firma nei crediti (marchio "Mad Town Apps", scelta di Cioti del 24/12/2026: solo nelle
-// informazioni, non all'avvio). I file vengono dal kit del marchio e non si modificano:
+// Marchio "Mad Town Apps" nei crediti (scelta di Cioti del 24/12/2026: solo nelle informazioni,
+// non all'avvio). In queste due app senza la firma «un'app di Cioti», tolta su sua richiesta.
+// I file vengono dal kit del marchio e non si modificano:
 // la versione chiara su fondo chiaro, quella "su scuro" con il tema scuro.
 // Sono dentro l'app (Vite li copia nella build): funzionano senza internet.
 import marchioChiaro from '@/assets/marchio/mad_town_apps.svg'
@@ -61,21 +59,10 @@ import marchioScuro from '@/assets/marchio/mad_town_apps_su_scuro.svg'
   display: block;
 }
 
-.informazioni__testo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  margin: 0;
-}
-
 .informazioni__nome {
+  margin: 0;
   font-family: var(--font-family-heading);
   font-size: var(--font-size-body);
   color: var(--text-primary);
-}
-
-.informazioni__firma {
-  font-size: var(--font-size-label);
-  color: var(--text-secondary);
 }
 </style>
