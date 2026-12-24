@@ -43,8 +43,13 @@ const erroreDi = (name) => Object.assign(new Error('non si scrive'), { name })
 
 let store
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-  vi.setSystemTime(new Date(2026, 11, 22, 10))
+  // Il giorno finto si da' a useFakeTimers e non con setSystemTime: vi.clearAllTimers() (usato
+  // sotto per "chiudere l'app") riporta l'orologio al giorno di partenza, che altrimenti e' quello
+  // vero, e la copia finirebbe nella cartella di oggi invece che in quella del 22/12.
+  vi.useFakeTimers({
+    now: new Date(2026, 11, 22, 10),
+    toFake: ['Date', 'setTimeout', 'clearTimeout'],
+  })
   localStorage.clear()
   setActivePinia(createPinia())
   store = useBackupStore()
