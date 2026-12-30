@@ -113,7 +113,7 @@ Le regole sulle icone sono quelle del sistema (Iconography). Qui la tabella conc
 | espandi (sezione richiudibile)     | ChevronDown                            |                             |                          |
 | errore                             | CircleAlert                            | caricamento                 | LoaderCircle (gira)      |
 | recenti / attivita / changelog     | History / Activity / ScrollText        | ripara                      | Wrench                   |
-| in-aumento / in-calo / stabile     | TrendingUp / TrendingDown / Minus      | tema-chiaro / tema-scuro    | Sun / Moon               |
+| in-aumento / in-calo / stabile     | TrendingUp / TrendingDown / Minus      | tema-chiaro / tema-scuro / tema-automatico | Sun / Moon / Monitor |
 | ripristina                         | RotateCcw                              | ricarica (nuova versione)   | RotateCw                 |
 | automatico                         | RefreshCw                              | cartella                    | Folder                   |
 | archivio                           | Archive                                | foglio-calcolo              | FileSpreadsheet          |
