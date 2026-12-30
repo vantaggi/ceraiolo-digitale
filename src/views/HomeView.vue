@@ -127,11 +127,6 @@
           <h2 id="titolo-modifiche"><AppIcon name="attivita" /> Ultime modifiche</h2>
           <ul v-if="activityLogs.length > 0" class="activity-list">
             <li v-for="log in activityLogs" :key="log.id" class="activity-item">
-              <span class="activity-icon" :class="`activity-icon--${log.type}`">
-                <AppIcon
-                  :name="log.type === 'create' ? 'aggiungi' : log.type === 'update' ? 'modifica' : 'elimina'"
-                />
-              </span>
               <span class="activity-content">
                 <span class="activity-desc">{{ log.description }}</span>
                 <span class="activity-time">{{ formatActivityTime(log.timestamp) }}</span>
@@ -704,27 +699,6 @@ button.filtro .filtro__nome::after {
 
 .activity-item:last-child {
   border-bottom: none;
-}
-
-.activity-icon {
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: var(--color-background);
-  color: var(--color-text-secondary);
-}
-
-.activity-icon--create {
-  color: var(--color-success);
-}
-.activity-icon--update {
-  color: var(--color-info);
-}
-.activity-icon--delete {
-  color: var(--color-danger);
 }
 
 .activity-content {

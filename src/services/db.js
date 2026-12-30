@@ -1998,8 +1998,8 @@ export async function getRecentActivity(limit = 10) {
     }
 
     return changes.map((c) => {
-      // Alcune funzioni scrivono il tipo in maiuscolo ('UPDATE', 'DELETE'): la Home
-      // sceglie l'icona dal tipo in minuscolo.
+      // Alcune funzioni scrivono il tipo in maiuscolo ('UPDATE', 'DELETE'): la descrizione
+      // si sceglie dal tipo in minuscolo.
       const tipo = String(c.change_type || '').toLowerCase()
       let description = ''
       switch (c.table_name) {
