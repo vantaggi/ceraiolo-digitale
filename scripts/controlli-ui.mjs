@@ -130,7 +130,7 @@ export const CONTROLLI = [
  * Controlli arrivati a zero, che ora bloccano (passo 13 del piano di adozione).
  * Un controllo entra qui nella PR che porta il suo conteggio a zero, mai prima.
  */
-export const BLOCCANTI = ['modali', 'minorenne']
+export const BLOCCANTI = ['modali', 'minorenne', 'colori', 'ombre']
 
 const fileSorgente = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

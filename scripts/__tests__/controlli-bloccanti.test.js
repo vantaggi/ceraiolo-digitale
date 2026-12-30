@@ -3,7 +3,8 @@ import path from 'node:path'
 import { BLOCCANTI, CONTROLLI, misura } from '../controlli-ui.mjs'
 
 // I controlli arrivati a zero non possono risalire: se questo test e' rosso, il file
-// indicato ha reintrodotto una modale con stile proprio o la soglia dei 18 anni.
+// indicato ha reintrodotto una modale con stile proprio, la soglia dei 18 anni, un colore
+// o un'ombra scritti a mano (usare i token di src/assets/main.css).
 // Correzione: usare BaseModal, o le funzioni di src/utils/payment.js (isMinorenne...).
 const risultati = misura(path.resolve(__dirname, '../..'))
 
