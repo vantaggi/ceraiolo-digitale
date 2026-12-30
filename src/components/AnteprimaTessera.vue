@@ -25,7 +25,7 @@
     ></canvas>
     <p v-if="modello && !errore" class="anteprima-nota">
       {{
-        inCorso ? 'Aggiornamento anteprima...' : "Questa e' la pagina del PDF che verra' generato."
+        inCorso ? "Aggiornamento dell'anteprima…" : 'Questa è la pagina del PDF che verrà creato.'
       }}
     </p>
   </div>

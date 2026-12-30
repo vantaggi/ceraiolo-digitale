@@ -273,7 +273,7 @@
       <section class="altre-azioni" aria-labelledby="titolo-altre-azioni">
         <h2 id="titolo-altre-azioni" class="scheda__titolo">Altre azioni</h2>
         <BaseButton @click="exportSocio">
-          <AppIcon name="esporta" /> Esporta i dati del socio (JSON)
+          <AppIcon name="esporta" /> Scarica i dati del socio in un file
         </BaseButton>
         <BaseButton
           class="altre-azioni__elimina"

@@ -250,7 +250,7 @@
               <li class="azione">
                 <span class="azione__testo">
                   <span class="azione__nome">Impostazioni</span>
-                  <span class="azione__aiuto">Solo le impostazioni, in un file .json.</span>
+                  <span class="azione__aiuto">Solo le impostazioni, in un file a parte.</span>
                 </span>
                 <span class="azione__bottoni">
                   <BaseButton :disabled="isExporting" @click="exportSettings">
@@ -519,7 +519,7 @@ onMounted(async () => {
 const selectBackupFolder = async () => {
   const success = await backupService.selectBackupDirectory()
   if (success) {
-    toast.success('Cartella di backup configurata!')
+    toast.success('Cartella del backup scelta.')
   }
 }
 
@@ -528,7 +528,7 @@ const selectBackupFolder = async () => {
  */
 const toggleAutoBackup = () => {
   if (!backupStore.isAuthorized) {
-    toast.error('Devi prima selezionare una cartella!')
+    toast.error('Prima scegli la cartella del backup.')
     return
   }
   const newState = !backupStore.autoBackupEnabled
@@ -553,11 +553,11 @@ const forceBackup = async () => {
     } else {
       // Fallback to standard download
       await downloadDatabaseExport()
-      toast.success('Backup scaricato con successo (Download)')
+      toast.success('Copia scaricata: la trovi tra i file scaricati del browser.')
     }
   } catch (e) {
     console.error(e)
-    toast.error('Errore backup: ' + e.message)
+    toast.error('Copia non salvata. Riprova; se succede ancora, usa «Scarica una copia».')
   } finally {
     isSavingBackup.value = false
   }
@@ -599,20 +599,21 @@ const handleRestoreDatabase = async (event) => {
       if (!avanti) return
     }
 
-    toast.info('Ripristino in corso...')
+    toast.info('Ripristino in corso…')
 
     const result = await importDatabaseFromSqlite(file)
     if (result.success) {
-      toast.success('Database ripristinato con successo! Ricarica della pagina...')
+      toast.success('Dati ripristinati dal backup. La pagina si ricarica.')
       setTimeout(() => {
         window.location.reload()
       }, 1500)
     } else {
-      toast.error('Errore ripristino: ' + result.error)
+      console.error('Ripristino non riuscito:', result.error)
+      toast.error("Ripristino non riuscito: i dati di prima sono rimasti com'erano.")
     }
   } catch (error) {
     console.error('Restore failed:', error)
-    toast.error('Errore durante il ripristino')
+    toast.error("Ripristino non riuscito: i dati di prima sono rimasti com'erano.")
   } finally {
     isExporting.value = false
     event.target.value = ''
@@ -784,7 +785,7 @@ const exportDatabase = async () => {
 
     await downloadDatabaseExport()
 
-    toast.success('Database esportato con successo!')
+    toast.success('Archivio completo scaricato.')
   } catch (error) {
     console.error('Errore esportazione database:', error)
     toast.error("Errore durante l'esportazione del database")
@@ -803,7 +804,7 @@ const exportExcel = async () => {
 
     await exportDataToExcel()
 
-    toast.success('Dati esportati in Excel con successo!')
+    toast.success('File Excel scaricato.')
   } catch (error) {
     console.error('Errore esportazione Excel:', error)
     toast.error("Errore durante l'esportazione Excel")
@@ -899,7 +900,7 @@ const exportSettings = async () => {
   try {
     isExporting.value = true
     await exportSettingsToJson()
-    toast.success('Configurazione esportata!')
+    toast.success('Impostazioni scaricate.')
   } catch (e) {
     toast.error(e.message)
   } finally {
@@ -918,7 +919,7 @@ const handleImportSettings = async (event) => {
     isExporting.value = true // Reuse spinner
     const result = await importSettingsFromJson(file)
     if (result.success) {
-      toast.success(`Configurazione importata! (${result.count} impostazioni)`)
+      toast.success(`Impostazioni caricate: ${result.count}. La pagina si ricarica.`)
       // Reload to apply settings
       setTimeout(() => window.location.reload(), 1000)
     }
@@ -993,7 +994,7 @@ const exportChangeLogData = async () => {
       a.download = result.filename
       a.click()
       URL.revokeObjectURL(url)
-      toast.success('Changelog esportato!')
+      toast.success('Registro modifiche scaricato.')
     }
   } catch (error) {
     console.error('Export changelog failed:', error)
@@ -1012,11 +1013,11 @@ const runNormalization = async () => {
   try {
     const fixedCount = await normalizeDatabaseData()
     if (fixedCount > 0) {
-      toast.success(`Normalizzazione completata! Sistemati ${fixedCount} record.`)
+      toast.success(`Blocchetti e ricevute corretti: ${fixedCount} correzioni.`)
       // Ricarica per pulire cache locali
       window.location.reload()
     } else {
-      toast.info('Tutti i record sono già corretti! Non c\'era nulla da sistemare.')
+      toast.info("Blocchetti e ricevute erano già giusti: non è cambiato niente.")
     }
   } catch (error) {
     console.error('Normalization error:', error)
