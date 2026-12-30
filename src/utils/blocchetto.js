@@ -192,3 +192,37 @@ export function filtraBlocchetti(elenco, testo) {
         .includes(q),
   )
 }
+
+/** Oltre questo numero di ricevute per blocchetto il riquadro non disegna le caselle. */
+export const MASSIMO_CASELLE = 50
+
+/**
+ * Caselle del blocchetto, una per ricevuta (scelta 6A, 30/12/2026): registrata o no,
+ * con il cognome del socio. Piu' soci con lo stesso cognome (una famiglia) danno quel
+ * cognome; cognomi diversi danno "N soci".
+ * @param {Array<object>} pagamenti i tesseramenti del blocchetto
+ * @param {{ da: number, a: number }|null} intervallo
+ * @param {Map<number, {cognome: string}>} nomi
+ * @returns {Array<{ numero: number, registrata: boolean, etichetta: string }>}
+ *   vuoto se l'intervallo non si conosce o ha piu' di MASSIMO_CASELLE ricevute
+ */
+export function caselleBlocchetto(pagamenti, intervallo, nomi = new Map()) {
+  if (!intervallo || intervallo.a - intervallo.da + 1 > MASSIMO_CASELLE) return []
+  const soci = new Map()
+  for (const t of pagamenti) {
+    const r = numero(t.numero_ricevuta)
+    if (r === null) continue
+    if (!soci.has(r)) soci.set(r, new Set())
+    soci.get(r).add(t.id_socio)
+  }
+  const caselle = []
+  for (let r = intervallo.da; r <= intervallo.a; r++) {
+    const ids = [...(soci.get(r) ?? [])]
+    const cognomi = new Set(ids.map((id) => nomi.get(id)?.cognome || ''))
+    let etichetta = ''
+    if (ids.length === 1 || (ids.length > 1 && cognomi.size === 1)) etichetta = [...cognomi][0]
+    else if (ids.length > 1) etichetta = `${ids.length} soci`
+    caselle.push({ numero: r, registrata: ids.length > 0, etichetta })
+  }
+  return caselle
+}

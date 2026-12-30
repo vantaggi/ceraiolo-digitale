@@ -42,6 +42,7 @@ import {
   NotebookText,
   LoaderCircle,
   MapPin,
+  Monitor,
   Moon,
   Pencil,
   Plus,
@@ -91,6 +92,7 @@ export const icons = {
   // tema
   'tema-chiaro': Sun,
   'tema-scuro': Moon,
+  'tema-automatico': Monitor,
   // soci
   socio: User,
   'nuovo-socio': UserPlus,

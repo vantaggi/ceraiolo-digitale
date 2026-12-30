@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
+  caselleBlocchetto,
+  MASSIMO_CASELLE,
   elencoBlocchetti,
   filtraBlocchetti,
   intervalloBlocchetto,
@@ -158,5 +160,36 @@ describe('elenco dei blocchetti (pagina Blocchetti)', () => {
     expect(numeri('22')).toEqual([3])
     expect(numeri(' sud ')).toEqual([5])
     expect(numeri('99')).toEqual([])
+  })
+})
+
+describe('caselleBlocchetto', () => {
+  const nomi = new Map([
+    [1, { cognome: 'Fabbri' }],
+    [2, { cognome: 'Conti' }],
+    [3, { cognome: 'Conti' }],
+    [4, { cognome: 'Leoni' }],
+  ])
+  const p = (id_socio, numero_ricevuta) => ({ id_socio, numero_ricevuta })
+
+  it('una casella per ricevuta, con il cognome; famiglia = un cognome, cognomi diversi = N soci', () => {
+    const caselle = caselleBlocchetto(
+      [p(1, 301), p(2, 302), p(3, '302'), p(1, 303), p(4, 303), p(4, null)],
+      { da: 301, a: 305 },
+      nomi,
+    )
+    expect(caselle).toEqual([
+      { numero: 301, registrata: true, etichetta: 'Fabbri' },
+      { numero: 302, registrata: true, etichetta: 'Conti' },
+      { numero: 303, registrata: true, etichetta: '2 soci' },
+      { numero: 304, registrata: false, etichetta: '' },
+      { numero: 305, registrata: false, etichetta: '' },
+    ])
+  })
+
+  it('niente caselle senza intervallo o con blocchetti troppo lunghi', () => {
+    expect(caselleBlocchetto([], null)).toEqual([])
+    expect(caselleBlocchetto([], { da: 1, a: MASSIMO_CASELLE + 1 })).toEqual([])
+    expect(caselleBlocchetto([], { da: 1, a: MASSIMO_CASELLE })).toHaveLength(MASSIMO_CASELLE)
   })
 })

@@ -327,6 +327,7 @@
         <RiquadroBlocchetto
           :numero="sessionData.numeroBlocchetto || 0"
           :riepilogo="riepilogoBlocco"
+          :caselle="caselleBlocco"
           :errore="erroreBlocco"
           :ricevuta-corrente="currentReceipt.numero"
           :disabilitato="isProcessing"
@@ -368,6 +369,7 @@ import {
   pagamentiDelBlocchetto,
   ricevutaDaCuiRiprendere,
   riepilogoBlocchetto,
+  caselleBlocchetto,
   sociDellaRicevuta,
 } from '@/utils/blocchetto'
 import {
@@ -468,6 +470,7 @@ const currentReceipt = reactive({
 // e i soci della ricevuta in corso (anche quelli inseriti in un'altra sessione)
 const pagamentiBlocco = ref([])
 const riepilogoBlocco = ref(null)
+const caselleBlocco = ref([])
 const erroreBlocco = ref('')
 const nomiSoci = new Map()
 
@@ -625,15 +628,20 @@ const caricaBlocchetto = async ({ riprendi = false } = {}) => {
   try {
     const pagamenti = pagamentiDelBlocchetto(await getPagamentiBlocchetto(numero), numero)
     if (numero !== sessionData.numeroBlocchetto) return // nel frattempo e' cambiato
+    const intervallo = intervalloBlocchetto(numero, config.value.receiptsPerBlock)
+    const daCercare = pagamenti.map((t) => t.id_socio).filter((id) => !nomiSoci.has(id))
+    if (daCercare.length > 0) {
+      for (const [id, nome] of await getNomiSoci(daCercare)) nomiSoci.set(id, nome)
+    }
+    if (numero !== sessionData.numeroBlocchetto) return
     pagamentiBlocco.value = pagamenti
-    riepilogoBlocco.value = riepilogoBlocchetto(
-      pagamenti,
-      intervalloBlocchetto(numero, config.value.receiptsPerBlock),
-    )
+    riepilogoBlocco.value = riepilogoBlocchetto(pagamenti, intervallo)
+    caselleBlocco.value = caselleBlocchetto(pagamenti, intervallo, nomiSoci)
   } catch (error) {
     console.error('Lettura del blocchetto non riuscita:', error)
     pagamentiBlocco.value = []
     riepilogoBlocco.value = null
+    caselleBlocco.value = []
     erroreBlocco.value = 'Non sono riuscito a leggere le ricevute di questo blocchetto.'
   }
   if (riprendi && numero > 0) {

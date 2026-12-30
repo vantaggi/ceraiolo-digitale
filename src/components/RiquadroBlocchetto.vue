@@ -5,6 +5,27 @@
       <template v-if="intervallo"> · ricevute {{ intervallo.da }}–{{ intervallo.a }}</template>
     </h2>
 
+    <ol v-if="caselle.length > 0" class="caselle" aria-label="Ricevute del blocchetto">
+      <li v-for="c in caselle" :key="c.numero">
+        <button
+          type="button"
+          class="casella"
+          :class="{
+            'casella--registrata': c.registrata,
+            'casella--appena': appenaRegistrate.has(c.numero),
+          }"
+          :aria-current="c.numero === ricevutaCorrente ? 'true' : undefined"
+          :aria-label="etichettaCasella(c)"
+          :disabled="disabilitato"
+          @click="emit('vai', c.numero)"
+        >
+          <span class="casella__numero">{{ c.numero }}</span>
+          <span v-if="c.numero === ricevutaCorrente" class="casella__testo">adesso</span>
+          <span v-else-if="c.registrata" class="casella__testo casella__testo--nome">{{ c.etichetta }}</span>
+        </button>
+      </li>
+    </ol>
+
     <p v-if="ricevutaFuori" class="blocchetto__nota blocchetto__nota--attenzione" role="status">
       <AppIcon name="attenzione" />
       La ricevuta {{ ricevutaCorrente }} non è del blocchetto {{ numero }}: controlla i due numeri.
@@ -103,7 +124,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import { ricevutaDaCuiRiprendere } from '@/utils/blocchetto'
@@ -117,6 +138,7 @@ const MOSTRATE = 30
 const props = defineProps({
   numero: { type: Number, required: true },
   riepilogo: { type: Object, default: null },
+  caselle: { type: Array, default: () => [] },
   errore: { type: String, default: '' },
   ricevutaCorrente: { type: Number, default: null },
   disabilitato: { type: Boolean, default: false },
@@ -136,6 +158,25 @@ const fuoriVisibili = computed(() => {
   return fuori.slice(0, 10).join(', ') + (fuori.length > 10 ? ` e altre ${fuori.length - 10}` : '')
 })
 const mancantiVisibili = computed(() => props.riepilogo.mancanti.slice(0, MOSTRATE))
+// Il gesto dell'app (scelta 6A): la casella appena registrata si riempie. Solo se nello stesso
+// blocchetto la ricevuta prima non era registrata; cambiando blocchetto non si anima niente.
+const appenaRegistrate = ref(new Set())
+watch(
+  () => props.caselle,
+  (nuove, vecchie = []) => {
+    const prima = new Map(vecchie.map((c) => [c.numero, c.registrata]))
+    const stessoBlocchetto = nuove.length > 0 && prima.has(nuove[0].numero)
+    appenaRegistrate.value = new Set(
+      stessoBlocchetto ? nuove.filter((c) => c.registrata && prima.get(c.numero) === false).map((c) => c.numero) : [],
+    )
+  },
+)
+
+const etichettaCasella = (c) => {
+  const stato = c.registrata ? c.etichetta || 'registrata' : 'da registrare'
+  return `Ricevuta ${c.numero}, ${stato}${c.numero === props.ricevutaCorrente ? ', quella di adesso' : ''}`
+}
+
 const altreMancanti = computed(() => Math.max(0, props.riepilogo.mancanti.length - MOSTRATE))
 </script>
 
@@ -228,6 +269,83 @@ const altreMancanti = computed(() => Math.max(0, props.riepilogo.mancanti.length
 .blocchetto__ricevuta[aria-current='true'] {
   background: var(--color-warning);
   color: var(--color-text-inverse);
+}
+
+.caselle {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--space-64), 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.casella {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4) var(--space-8);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.casella:hover:not(:disabled) {
+  border-color: var(--accent-default);
+}
+
+.casella--registrata {
+  border-style: solid;
+  border-color: var(--border-subtle);
+  background: var(--state-hover);
+}
+
+.casella[aria-current='true'] {
+  border: 2px solid var(--accent-default);
+  background: var(--background-surface);
+}
+
+.casella[aria-current='true'] .casella__numero {
+  color: var(--accent-default);
+  font-weight: 600;
+}
+
+.casella__testo {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-label);
+}
+
+.casella__testo--nome {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.casella--appena {
+  animation: casella-si-riempie var(--duration-base) var(--ease-standard);
+}
+
+@keyframes casella-si-riempie {
+  from {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .casella--appena {
+    animation: none;
+  }
 }
 
 .blocchetto__azioni {

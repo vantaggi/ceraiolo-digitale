@@ -65,6 +65,11 @@
   /* Livelli */
   --z-modal: 1000;
 
+  /* Movimento (Constitution, Motion): calmo. Stessi valori dell'app votanti. */
+  --duration-fast: 120ms; /* passaggio di colore e di bordo */
+  --duration-base: 200ms; /* comparsa di menu e pannelli, riempimento del blocchetto */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
   /* Ruoli tipografici */
   --font-size-caption: 0.8125rem;
   --font-size-label: 0.875rem;

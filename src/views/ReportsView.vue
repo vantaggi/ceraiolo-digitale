@@ -184,7 +184,6 @@
         >
           <template #azioni>
             <BaseButton
-              variant="primary"
               :loading="inCorso === 'rinnovi'"
               :disabled="bloccato"
               @click="generaRinnovi"
@@ -286,7 +285,6 @@
           </template>
           <template #azioni>
             <BaseButton
-              variant="primary"
               :loading="inCorso === 'tessere'"
               :disabled="bloccato"
               @click="apriTessere"
@@ -843,7 +841,7 @@ const generaTessere = () =>
   min-height: 2.5rem;
   padding: var(--space-8) var(--space-12);
   border-radius: var(--radius-control);
-  color: var(--color-accent);
+  color: var(--text-primary);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -854,7 +852,7 @@ const generaTessere = () =>
 }
 
 .link-azione--primario {
-  border: 1px solid var(--color-accent);
+  border: 1px solid var(--border-strong);
 }
 
 .avanzamento {

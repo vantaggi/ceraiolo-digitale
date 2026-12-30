@@ -8,6 +8,7 @@ import AppDialog from '@/components/AppDialog.vue'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BackupStatus from '@/components/BackupStatus.vue'
 import AggiornamentoPronto from '@/components/AggiornamentoPronto.vue'
+import MenuTema from '@/components/MenuTema.vue'
 import { SEZIONI, sezioneDi } from '@/router/sezioni'
 
 const themeStore = useThemeStore()
@@ -15,9 +16,6 @@ const router = useRouter()
 const route = useRoute()
 const sezioneAttiva = computed(() => sezioneDi(route.path))
 const showShortcutsModal = ref(false)
-const themeLabel = computed(() =>
-  themeStore.currentTheme === 'dark' ? 'Passa al tema chiaro' : 'Passa al tema scuro',
-)
 
 const handleGlobalKeydown = (e) => {
   // Ignore if typing in input/textarea (unless it involves modifiers checking context?)
@@ -82,15 +80,7 @@ onBeforeUnmount(() => {
           ><AppIcon :name="sezione.icona" /> {{ sezione.nome }}</RouterLink
         >
         <span class="nav-hint" title="Cerca un socio da qualsiasi pagina"><kbd>Ctrl</kbd>+<kbd>K</kbd> cerca</span>
-        <button
-          type="button"
-          @click="themeStore.toggleTheme"
-          class="theme-toggle"
-          :title="themeLabel"
-          :aria-label="themeLabel"
-        >
-          <AppIcon :name="themeStore.currentTheme === 'dark' ? 'tema-chiaro' : 'tema-scuro'" />
-        </button>
+        <MenuTema />
       </nav>
     </header>
     <main class="app-content">
@@ -227,28 +217,6 @@ nav {
   background-color: var(--color-surface);
 }
 
-.theme-toggle {
-  background: transparent;
-  border: 1px solid var(--color-border);
-  font-size: 1.2rem;
-  padding: 0.5rem;
-  border-radius: 50%;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 0.5rem;
-  box-shadow: none;
-  color: var(--color-text-primary);
-}
-
-.theme-toggle:hover {
-  background-color: var(--color-surface-hover);
-  border-color: var(--color-accent);
-  transform: rotate(15deg);
-}
-
 /* Sotto i 900 px il suggerimento Ctrl+K lascia il posto al menu su una riga sola */
 @media (max-width: 899px) {
   .nav-hint {
@@ -280,10 +248,6 @@ nav {
     text-align: center;
     padding: 0.5rem;
     font-size: 0.9rem;
-  }
-
-  .theme-toggle {
-    margin-left: 0;
   }
 
   .app-content {
