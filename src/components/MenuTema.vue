@@ -164,7 +164,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', clicFuori))
   padding: var(--space-12) var(--space-16);
   border: 0;
   border-top: 1px solid var(--border-subtle);
-  border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text-primary);
