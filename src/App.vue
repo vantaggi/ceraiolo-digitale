@@ -111,8 +111,10 @@ onBeforeUnmount(() => {
 }
 .app-header {
   display: flex;
+  flex-wrap: wrap; /* a finestra stretta il menu va sotto il titolo, non fuori dallo schermo */
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-16);
   padding: 1rem 2rem;
   background-color: var(--color-surface);
   box-shadow: var(--shadow-md);
@@ -173,6 +175,7 @@ onBeforeUnmount(() => {
 
 nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   align-items: center;
 }
@@ -192,6 +195,7 @@ nav {
   text-decoration: none;
   border-radius: 8px;
   font-weight: 600;
+  white-space: nowrap;
   border: 1px solid transparent;
   transition: all 0.2s;
 }
@@ -243,6 +247,13 @@ nav {
   background-color: var(--color-surface-hover);
   border-color: var(--color-accent);
   transform: rotate(15deg);
+}
+
+/* Sotto i 900 px il suggerimento Ctrl+K lascia il posto al menu su una riga sola */
+@media (max-width: 899px) {
+  .nav-hint {
+    display: none;
+  }
 }
 
 /* Responsive Mobile */

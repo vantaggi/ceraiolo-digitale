@@ -33,4 +33,26 @@ describe('testi dei template', () => {
     }
     expect(trovati).toEqual([])
   })
+
+  // Constitution, Content: un messaggio dice cosa e' successo, senza tono da pubblicita'.
+  // Prima c'erano "Database esportato con successo!" e simili (revisione del 30/12/2026).
+  it('i messaggi a comparsa non hanno punti esclamativi ne\' "con successo"', () => {
+    const trovati = []
+    const jsFiles = (dir) =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) return entry.name === '__tests__' ? [] : jsFiles(full)
+        return /\.(vue|js)$/.test(entry.name) ? [full] : []
+      })
+    for (const file of jsFiles(SRC)) {
+      fs.readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((riga, i) => {
+          const m = riga.match(/toast\.\w+\(\s*(['"`])(.*?)\1/)
+          if (m && (/!\s*$/.test(m[2]) || /!\s/.test(m[2]) || /con successo/i.test(m[2])))
+            trovati.push(`${path.relative(SRC, file)}:${i + 1}: ${m[2]}`)
+        })
+    }
+    expect(trovati).toEqual([])
+  })
 })
