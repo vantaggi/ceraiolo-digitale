@@ -105,30 +105,30 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-16);
-  padding: 1rem 2rem;
+  padding: var(--space-16) var(--space-32);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-md);
   border-bottom: 3px solid var(--color-accent);
   transition:
-    background-color 0.3s,
-    border-color 0.3s;
+    background-color var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard);
 }
 .logo-container {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-16);
 }
 .logo {
   height: 50px;
   width: auto;
   /* Blend mode to make white background transparent */
   mix-blend-mode: multiply;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
 }
 
 .app-logo {
   mix-blend-mode: multiply;
-  transition: all 0.3s ease;
+  transition: all var(--duration-base) var(--ease-standard);
 }
 
 /*
@@ -160,13 +160,13 @@ onBeforeUnmount(() => {
 }
 .app-content {
   flex-grow: 1;
-  padding: 2rem;
+  padding: var(--space-32);
 }
 
 nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: var(--space-16);
   align-items: center;
 }
 
@@ -179,15 +179,15 @@ nav {
 }
 
 .nav-link {
-  padding: 0.75rem 1.5rem;
+  padding: var(--space-12) var(--space-24);
   background-color: transparent;
   color: var(--color-text-primary);
   text-decoration: none;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-weight: 600;
   white-space: nowrap;
   border: 1px solid transparent;
-  transition: all 0.2s;
+  transition: all var(--duration-base) var(--ease-standard);
 }
 
 .nav-link:hover {
@@ -199,7 +199,7 @@ nav {
 
 .nav-link.nav-link--active {
   background-color: var(--color-accent);
-  color: white;
+  color: var(--on-accent);
   border-color: var(--color-accent);
 }
 
@@ -228,14 +228,14 @@ nav {
 @media (max-width: 768px) {
   .app-header {
     flex-direction: column;
-    padding: 1rem;
-    gap: 1rem;
+    padding: var(--space-16);
+    gap: var(--space-16);
   }
 
   nav {
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0.5rem;
+    gap: var(--space-8);
     width: 100%;
   }
 
@@ -246,12 +246,12 @@ nav {
   .nav-link {
     flex: 1 1 calc(50% - 1rem);
     text-align: center;
-    padding: 0.5rem;
-    font-size: 0.9rem;
+    padding: var(--space-8);
+    font-size: var(--font-size-label);
   }
 
   .app-content {
-    padding: 1rem;
+    padding: var(--space-16);
   }
 }
 </style>

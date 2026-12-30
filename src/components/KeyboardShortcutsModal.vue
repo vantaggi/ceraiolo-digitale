@@ -97,15 +97,15 @@ defineEmits(['close'])
 .shortcuts-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 2rem;
+  gap: var(--space-32);
 }
 
 .shortcut-group h4 {
   color: var(--color-accent);
-  margin-bottom: 1rem;
-  font-size: 1rem;
+  margin-bottom: var(--space-16);
+  font-size: var(--font-size-body);
   border-bottom: 1px solid var(--color-border);
-  padding-bottom: 0.5rem;
+  padding-bottom: var(--space-8);
 }
 
 .shortcut-list {
@@ -118,24 +118,24 @@ defineEmits(['close'])
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--space-12);
 }
 
 .key {
   display: inline-block;
   background-color: var(--color-background);
   border: 1px solid var(--color-border);
-  border-radius: 4px;
-  padding: 2px 6px;
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-4);
   font-family: monospace;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--font-size-label);
   color: var(--color-text-primary);
-  box-shadow: 0 1px 0 var(--color-border);
+  box-shadow: var(--shadow-sm);
 }
 
 .desc {
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
+  font-size: var(--font-size-label);
 }
 </style>

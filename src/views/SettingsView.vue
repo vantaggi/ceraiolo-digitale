@@ -1123,11 +1123,11 @@ const saveZoneRename = async (oldName) => {
 .settings-view {
   min-height: 100vh;
   background-color: var(--color-background);
-  padding: 2rem 0;
+  padding: var(--space-32) 0;
 }
 
 .settings-content {
-  padding-bottom: 3rem;
+  padding-bottom: var(--space-48);
 }
 
 /* Generale: righe nome-valore e finestra di modifica */
@@ -1355,47 +1355,47 @@ const saveZoneRename = async (oldName) => {
 
 .settings-view h1 {
   color: var(--color-primary);
-  margin-bottom: 0.5rem;
-  font-size: 2.5rem;
+  margin-bottom: var(--space-8);
+  font-size: var(--font-size-display);
 }
 
 .settings-view > .container > p {
   color: var(--color-text-secondary);
-  margin-bottom: 3rem;
-  font-size: 1.1rem;
+  margin-bottom: var(--space-48);
+  font-size: var(--font-size-body);
 }
 
 .settings-section {
   background: var(--color-surface);
-  border-radius: 12px;
-  padding: 2rem;
-  margin-bottom: 2rem;
+  border-radius: var(--radius-surface);
+  padding: var(--space-32);
+  margin-bottom: var(--space-32);
   box-shadow: var(--shadow-md);
 }
 
 .settings-section h2 {
   color: var(--color-primary);
-  margin-bottom: 0.5rem;
-  font-size: 1.5rem;
+  margin-bottom: var(--space-8);
+  font-size: var(--font-size-section-heading);
 }
 
 .settings-section > p {
   color: var(--color-text-secondary);
-  margin-bottom: 2rem;
+  margin-bottom: var(--space-32);
 }
 
 .template-section {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3rem;
+  gap: var(--space-48);
   align-items: start;
 }
 
 .preview-section h3,
 .controls-section h3 {
   color: var(--color-primary);
-  margin-bottom: 1rem;
-  font-size: 1.2rem;
+  margin-bottom: var(--space-16);
+  font-size: var(--font-size-section-heading);
 }
 
 .card-preview {
@@ -1439,82 +1439,82 @@ const saveZoneRename = async (oldName) => {
 }
 
 .control-group {
-  margin-bottom: 2rem;
+  margin-bottom: var(--space-32);
 }
 
 .control-group label {
   display: block;
   font-weight: 600;
   color: var(--color-text-primary);
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-8);
 }
 
 .control-group input[type='file'] {
   width: 100%;
-  padding: 0.75rem;
+  padding: var(--space-12);
   border: 2px dashed var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--color-background);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all var(--duration-base) var(--ease-standard);
 }
 
 .control-group input[type='file']:hover {
   border-color: var(--color-accent);
-  background: rgba(183, 28, 28, 0.05);
+  background: var(--state-hover);
 }
 
 .help-text {
   display: block;
-  font-size: 0.85rem;
+  font-size: var(--font-size-label);
   color: var(--color-text-secondary);
-  margin-top: 0.5rem;
+  margin-top: var(--space-8);
   line-height: 1.4;
 }
 
 .pdf-info {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  padding: 1rem;
+  gap: var(--space-4);
+  padding: var(--space-16);
   background: var(--color-background);
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
 }
 
 .pdf-name {
   font-weight: 600;
   color: var(--color-text-primary);
-  font-size: 0.9rem;
+  font-size: var(--font-size-label);
 }
 
 .pdf-size {
   color: var(--color-text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--font-size-caption);
 }
 
 .action-buttons {
   display: flex;
-  gap: 1rem;
-  margin-top: 2rem;
+  gap: var(--space-16);
+  margin-top: var(--space-32);
 }
 
 .save-button,
 .reset-button {
-  padding: 0.75rem 1.5rem;
+  padding: var(--space-12) var(--space-24);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all var(--duration-base) var(--ease-standard);
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-8);
 }
 
 .save-button {
   background-color: var(--color-success);
-  color: white;
+  color: var(--on-accent);
 }
 
 .save-button:hover:not(:disabled) {
@@ -1523,7 +1523,7 @@ const saveZoneRename = async (oldName) => {
 
 .reset-button {
   background-color: var(--color-warning);
-  color: white;
+  color: var(--on-accent);
 }
 
 .reset-button:hover:not(:disabled) {
@@ -1539,12 +1539,12 @@ const saveZoneRename = async (oldName) => {
 /* Responsive */
 @media (max-width: 768px) {
   .container {
-    padding: 0 1rem;
+    padding: 0 var(--space-16);
   }
 
   .template-section {
     grid-template-columns: 1fr;
-    gap: 2rem;
+    gap: var(--space-32);
   }
 
   .action-buttons {
